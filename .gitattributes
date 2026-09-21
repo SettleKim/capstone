@@ -1,0 +1,12 @@
+# 줄바꿈 정규화.
+# 저장소에는 LF 로 저장하고, 작업 복사본은 각자 OS 관례를 따른다.
+# 팀원마다 core.autocrlf 설정이 달라도 가짜 diff 가 생기지 않는다.
+* text=auto
+
+# 바이너리 — 줄바꿈 변환을 하면 파일이 깨진다.
+*.pdf   binary
+*.jpg   binary
+*.png   binary
+*.xlsx  binary
+*.parquet binary
+*.pkl   binary

@@ -1,0 +1,15 @@
+# 대용량 데이터 — 공개 데이터셋(nebius/SWE-rebench-openhands-trajectories)에서
+# 다시 받을 수 있다. GitHub 파일당 한도 100MB 를 크게 넘는다.
+data/*.parquet
+data/*.pkl
+
+# 개인정보 (팀원 학번·이름)
+졸업프로젝트 팀원 학번 이름.jpg
+
+# 파이썬
+__pycache__/
+*.pyc
+
+# OS
+Thumbs.db
+.DS_Store

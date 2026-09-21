@@ -1,0 +1,120 @@
+rows=67074  row_groups=17
+schema:
+trajectory_id: string
+instance_id: string
+repo: string
+trajectory: list<element: struct<content: string, name: string, role: string, tool_call_id: string, tool_calls:  (... 100 chars omitted)
+  child 0, element: struct<content: string, name: string, role: string, tool_call_id: string, tool_calls: list<element:  (... 85 chars omitted)
+      child 0, content: string
+      child 1, name: string
+      child 2, role: string
+      child 3, tool_call_id: string
+      child 4, tool_calls: list<element: struct<function: struct<arguments: string, name: string>, id: string, type: string>>
+          child 0, element: struct<function: struct<arguments: string, name: string>, id: string, type: string>
+              child 0, function: struct<arguments: string, name: string>
+                  child 0, arguments: string
+                  child 1, name: string
+              child 1, id: string
+              child 2, type: string
+tools: list<element: struct<function: struct<description: string, name: string, parameters: struct<addition (... 1160 chars omitted)
+  child 0, element: struct<function: struct<description: string, name: string, parameters: struct<additionalProperties:  (... 1145 chars omitted)
+      child 0, function: struct<description: string, name: string, parameters: struct<additionalProperties: bool, properties: (... 1113 chars omitted)
+          child 0, description: string
+          child 1, name: string
+          child 2, parameters: struct<additionalProperties: bool, properties: struct<command: struct<description: string, enum: lis (... 1058 chars omitted)
+              child 0, additionalProperties: bool
+              child 1, properties: struct<command: struct<description: string, enum: list<element: string>, type: string>, file_text: s (... 963 chars omitted)
+                  child 0, command: struct<description: string, enum: list<element: string>, type: string>
+                      child 0, description: string
+                      child 1, enum: list<element: string>
+                          child 0, element: string
+                      child 2, type: string
+                  child 1, file_text: struct<description: string, type: string>
+                      child 0, description: string
+                      child 1, type: string
+                  child 2, insert_line: struct<description: string, type: string>
+                      child 0, description: string
+                      child 1, type: string
+                  child 3, is_input: struct<description: string, enum: list<element: string>, type: string>
+                      child 0, description: string
+                      child 1, enum: list<element: string>
+                          child 0, element: string
+                      child 2, type: string
+                  child 4, message: struct<description: string, type: string>
+                      child 0, description: string
+                      child 1, type: string
+                  child 5, new_str: struct<description: string, type: string>
+                      child 0, description: string
+                      child 1, type: string
+                  child 6, old_str: struct<description: string, type: string>
+                      child 0, description: string
+                      child 1, type: string
+                  child 7, path: struct<description: string, type: string>
+                      child 0, description: string
+                      child 1, type: string
+                  child 8, task_list: struct<description: string, items: struct<additionalProperties: bool, properties: struct<id: struct< (... 278 chars omitted)
+                      child 0, description: string
+                      child 1, items: struct<additionalProperties: bool, properties: struct<id: struct<description: string, type: string>, (... 228 chars omitted)
+                          child 0, additionalProperties: bool
+                          child 1, properties: struct<id: struct<description: string, type: string>, notes: struct<description: string, type: strin (... 133 chars omitted)
+                              child 0, id: struct<description: string, type: string>
+                                  child 0, description: string
+                                  child 1, type: string
+                              child 1, notes: struct<description: string, type: string>
+                                  child 0, description: string
+                                  child 1, type: string
+                              child 2, status: struct<description: string, enum: list<element: string>, type: string>
+                                  child 0, description: string
+                                  child 1, enum: list<element: string>
+                                      child 0, element: string
+                                  child 2, type: string
+                              child 3, title: struct<description: string, type: string>
+                                  child 0, description: string
+                                  child 1, type: string
+                          child 2, required: list<element: string>
+                              child 0, element: string
+                          child 3, type: string
+                      child 2, type: string
+                  child 9, thought: struct<description: string, type: string>
+                      child 0, description: string
+                      child 1, type: string
+                  child 10, timeout: struct<description: string, type: string>
+                      child 0, description: string
+                      child 1, type: string
+                  child 11, view_range: struct<description: string, items: struct<type: string>, type: string>
+                      child 0, description: string
+                      child 1, items: struct<type: string>
+                          child 0, type: string
+                      child 2, type: string
+              child 2, required: list<element: string>
+                  child 0, element: string
+              child 3, type: string
+      child 1, type: string
+model_patch: string
+exit_status: string
+resolved: int64
+gen_tests_correct: double
+pred_passes_gen_tests: double
+-- schema metadata --
+pandas: '{"index_columns": [], "column_indexes": [], "columns": [{"name":' + 1306
+
+=== row 0 ===
+trajectory_id = chatcmpl-27dd0152801d38b5a37ff92d729c9fc1
+instance_id = PlasmaFAIR__sdf-xarray-24
+repo = PlasmaFAIR/sdf-xarray
+trajectory type=<class 'list'>
+  list len=185
+  [0]: {"content": "You are OpenHands agent, a helpful AI assistant that can interact with a computer to solve tasks.\n\n<ROLE>\nYour primary role is to assist users by executing commands, modifying code, and solving technical problems effectively. You should be thorough, methodical, and prioritize quality over speed.\n* If the user asks a question, like \"why is X happening\", don't try to fix the problem. Just give an answer to the question.\n</ROLE>\n\n<EFFICIENCY>\n* Each action you take is somewha
+tools = [{'function': {'description': 'Execute a bash command in the terminal within a persistent shell session.\n\n\n### Command Execution\n* One command at a time: You can only execute one bash command at a
+model_patch = diff --git a/comprehensive_test.py b/comprehensive_test.py
+new file mode 100644
+index 0000000..2fe8236
+--- /dev/null
++++ b/comprehensive_test.py
+@@ -0,0 +1,111 @@
++#!/usr/bin/env python3
++"""Comprehen
+exit_status = submit
+resolved = 0
+gen_tests_correct = 0.0
+pred_passes_gen_tests = 1.0

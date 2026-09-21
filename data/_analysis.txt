@@ -1,0 +1,12 @@
+rows: 334  cols: ['instance_id', 'repo', 'license', 'language', 'trajectory_id', 'messages', 'tools', 'resolved', 'metadata', 'hf_dataset_name']
+parsed: 334
+
+=== resolved 분포 (이 샤드 전수) ===
+  resolved= 1 :   100  (29.9%)
+  resolved= 0 :   127  (38.0%)
+  resolved=-1 :   107  (32.0%)
+  라벨 있는 것: 227, 그중 성공률 44.1%
+
+=== 스텝 수(assistant 메시지) vs 결과 ===
+  성공(1)  n= 100  평균  131.6  중앙값 129.0  Q1 115.0  Q3 150.2  최소 75  최대 197
+  실패(0)  n= 127  평균  134.9  중앙값 130.0  Q1 111.0  Q3 161.5  최소 72  최대 200

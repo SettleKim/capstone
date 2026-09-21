@@ -1,0 +1,675 @@
+<title>끊는 원리</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
+
+<style>
+:root {
+  --ground:#F4F6F9; --surface:#FFFFFF; --surface-sunk:#EDF0F5;
+  --ink:#14161C; --ink-mid:#3D4452; --ink-mute:#5D6575;
+  --rule:#D9DFE8; --rule-soft:#E7ECF2;
+  --structure:#26355C; --signal:#A94E06; --signal-soft:#F5E7D8;
+  --ok:#2A6357; --ok-soft:#DDEAE6; --dead:#8A5060; --dead-soft:#F3E3E6;
+  --sans:"IBM Plex Sans KR",system-ui,-apple-system,sans-serif;
+  --serif:"Source Serif 4",Georgia,"Times New Roman",serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --ground:#0E1117; --surface:#161A22; --surface-sunk:#1C212B;
+  --ink:#E8EBF1; --ink-mid:#C0C7D4; --ink-mute:#99A2B2;
+  --rule:#2A313D; --rule-soft:#222833;
+  --structure:#94A6DA; --signal:#E2954A; --signal-soft:#2E2317;
+  --ok:#63AC98; --ok-soft:#16261F; --dead:#C98A99; --dead-soft:#2A1A1E;}}
+:root[data-theme="dark"]{
+  --ground:#0E1117; --surface:#161A22; --surface-sunk:#1C212B;
+  --ink:#E8EBF1; --ink-mid:#C0C7D4; --ink-mute:#99A2B2;
+  --rule:#2A313D; --rule-soft:#222833;
+  --structure:#94A6DA; --signal:#E2954A; --signal-soft:#2E2317;
+  --ok:#63AC98; --ok-soft:#16261F; --dead:#C98A99; --dead-soft:#2A1A1E;}
+
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--ink);font-family:var(--serif);font-size:17px;line-height:1.72;-webkit-font-smoothing:antialiased}
+.wrap{max-width:47rem;margin:0 auto;padding:4.5rem 1.5rem 6rem}
+
+.masthead{display:flex;flex-direction:column;gap:1.05rem;padding-bottom:2rem;border-bottom:2px solid var(--structure)}
+.eyebrow{font-family:var(--sans);font-size:.72rem;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-mute)}
+h1{font-family:var(--sans);font-weight:700;font-size:clamp(2rem,5.6vw,2.8rem);line-height:1.13;letter-spacing:-.02em;margin:0;text-wrap:balance}
+.standfirst{font-size:1.12rem;line-height:1.62;color:var(--ink-mid);margin:0;max-width:35rem}
+
+section{margin-top:3.4rem}
+h2{font-family:var(--sans);font-size:1.3rem;font-weight:700;letter-spacing:-.01em;margin:0 0 1rem;text-wrap:balance}
+h3{font-family:var(--sans);font-size:.98rem;font-weight:600;margin:2rem 0 .55rem}
+p{margin:0 0 1.05rem}p:last-child{margin-bottom:0}
+strong{font-weight:600;color:var(--ink)}
+em{font-style:italic;color:var(--ink-mid)}
+code{font-family:var(--mono);font-size:.85em;background:var(--surface-sunk);padding:.1em .38em;border-radius:3px;color:var(--ink-mid)}
+a{color:var(--structure);text-underline-offset:2px}
+a:focus-visible{outline:2px solid var(--signal);outline-offset:2px;border-radius:2px}
+
+.claim{background:var(--surface);border:1px solid var(--rule);border-left:4px solid var(--signal);padding:1.4rem 1.55rem;margin:1.3rem 0}
+.claim p{font-size:1.14rem;line-height:1.55;margin:0}
+.claim p+p{margin-top:.65rem;font-size:.97rem;color:var(--ink-mid)}
+
+.table-scroll{overflow-x:auto;margin:1.25rem 0}
+table{width:100%;border-collapse:collapse;font-family:var(--sans);font-size:.87rem;min-width:26rem}
+th,td{text-align:left;padding:.6rem .72rem;border-bottom:1px solid var(--rule-soft);vertical-align:top}
+thead th{font-size:.71rem;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--ink-mute);border-bottom:1px solid var(--rule);white-space:nowrap}
+tbody tr:last-child td{border-bottom:none}
+td.num,th.num{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+td.code{font-family:var(--mono);font-size:.81rem;color:var(--structure);white-space:nowrap}
+
+.pill{display:inline-block;font-family:var(--sans);font-size:.69rem;font-weight:600;padding:.15em .5em;border-radius:2px;white-space:nowrap}
+.p-ok{background:var(--ok-soft);color:var(--ok)}
+.p-no{background:var(--dead-soft);color:var(--dead)}
+.p-warn{background:var(--signal-soft);color:var(--signal)}
+
+.note{background:var(--surface-sunk);border:1px solid var(--rule);padding:1.05rem 1.2rem;margin:1.35rem 0;font-size:.95rem;color:var(--ink-mid)}
+.note b{color:var(--ink)}
+.note.stop{border-left:3px solid var(--dead)}
+.note.warn{border-left:3px solid var(--signal)}
+
+figure{margin:1.7rem 0}
+.chart{background:var(--surface);border:1px solid var(--rule);padding:1.4rem 1.3rem 1rem;overflow-x:auto}
+.chart svg{display:block;width:100%;min-width:30rem;height:auto}
+figcaption{font-family:var(--sans);font-size:.81rem;line-height:1.55;color:var(--ink-mute);margin-top:.65rem}
+
+.stack{display:flex;flex-direction:column;gap:.9rem;margin:1.25rem 0}
+.item{background:var(--surface);border:1px solid var(--rule);padding:1.05rem 1.2rem}
+.item h4{font-family:var(--sans);font-size:.94rem;font-weight:600;margin:0 0 .4rem;display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
+.item p{font-size:.94rem;margin:0;color:var(--ink-mid)}
+.item p+p{margin-top:.5rem}
+.item .k{font-family:var(--sans);font-size:.85rem;margin-top:.6rem;padding-top:.6rem;border-top:1px dashed var(--rule);color:var(--ink-mute)}
+.item .k b{color:var(--ok);font-weight:600}
+
+.weights{font-family:var(--mono);font-size:.87rem;line-height:2;background:var(--surface);border:1px solid var(--rule);padding:1.1rem 1.25rem;margin:1.2rem 0;overflow-x:auto;white-space:pre;color:var(--ink-mid)}
+
+footer{margin-top:4rem;padding-top:1.3rem;border-top:1px solid var(--rule);font-family:var(--sans);font-size:.81rem;color:var(--ink-mute);line-height:1.65}
+footer a{color:var(--ink-mute)}
+
+/* ---------- 별첨 ---------- */
+.apx-rule{border:none;border-top:2px solid var(--structure);margin:5rem 0 0}
+.apx{margin-top:2.2rem;font-family:var(--sans)}
+.apx-h1{font-family:var(--sans);font-size:1.5rem;font-weight:700;margin:.5rem 0 .8rem;letter-spacing:-.01em}
+.apx-lead{font-family:var(--serif);font-size:1rem;color:var(--ink-mid);margin:0 0 2rem;max-width:36rem}
+.apx-h2{font-family:var(--sans);font-size:1.05rem;font-weight:700;margin:2.8rem 0 .9rem;padding-bottom:.4rem;border-bottom:1px solid var(--rule);color:var(--structure)}
+.apx-p{font-family:var(--sans);font-size:.88rem;line-height:1.7;margin:0 0 .8rem;color:var(--ink-mid)}
+.apx-p strong{color:var(--ink)}
+.apx-note{font-family:var(--sans);font-size:.82rem;line-height:1.65;color:var(--ink-mute);margin:.7rem 0 1.4rem;padding-left:.85rem;border-left:2px solid var(--rule)}
+.apx-note strong,.apx-note b{color:var(--ink-mid)}
+.apx-code{font-family:var(--mono);font-size:.79rem;line-height:1.75;background:var(--surface);border:1px solid var(--rule);padding:.95rem 1.1rem;margin:.7rem 0 1.4rem;overflow-x:auto;white-space:pre;color:var(--ink-mid)}
+.apx table{font-size:.82rem}
+.apx th,.apx td{padding:.5rem .6rem}
+.tag{display:inline-block;font-family:var(--mono);font-size:.68rem;padding:.1em .45em;border-radius:2px;background:var(--surface-sunk);color:var(--ink-mute);border:1px solid var(--rule)}
+@media (max-width:600px){.wrap{padding:3rem 1.1rem 4rem}body{font-size:16px}}
+</style>
+
+<div class="wrap">
+
+<header class="masthead">
+  <span class="eyebrow">졸업프로젝트 1</span>
+  <h1>claude야, 이거 작업 될 때까지 실행해. CLAUDE : 토큰 한도 초과</h1>
+  <p class="standfirst">그래서 언제까지 해야하는 거죠?</p>
+</header>
+
+<section>
+  <h2>주제</h2>
+  <div class="claim">
+    <p>돌아가는 AI 코딩 에이전트를 스텝 단위로 지켜보다가, <strong>한도까지 헤맬 것으로 판정되면 중단시키는 도구</strong>가 목표입니다.</p>
+    <p>만약 성공하지도 못할 거 같은데 비효율적으로 오래 끌 것 같은 상황을 방지!</p>
+  </div>
+</section>
+
+<section>
+  <h2>왜 만드는가</h2>
+
+  <p>AI 코딩 에이전트를 사람이 한 번씩 돌리는 시대는 지났습니다. CI에 붙여 자동으로 이슈를 처리하게 하거나, 여러 시도를 병렬로 굴려 그중 하나를 채택하는 방식이 실무가 됐습니다. <strong>다만 그만큼 필요 토큰 양이 증가하는 상황입니다.</strong></p>
+
+  <p>그런데 지금은 <strong>에이전트를 중간에 멈출 방법이 없고,</strong> 하네스는 반복 한도에 도달해야만 멈추죠. 그 전에 "이건 가망 없다"고 판단하는 층이 존재하지 않는다는 점이 문제입니다.</p>
+
+  <p>실측한 낭비의 규모는 이렇습니다. (nebius가 공개한 궤적 6.7만 건을 직접 돌려 계산한 수치입니다. 깊은 모델링은 아니고 기초 통계 수준입니다.)</p>
+
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>종료 유형</th><th class="num">건수</th><th class="num">평균 스텝</th><th class="num">실패율</th></tr></thead>
+      <tbody>
+        <tr><td>정상 종료 <code>submit</code></td><td class="num">60,739</td><td class="num">61.0</td><td class="num">48.9%</td></tr>
+        <tr><td><strong>반복 한도 도달</strong></td><td class="num">6,003</td><td class="num"><strong>99.0</strong></td><td class="num"><strong>81.8%</strong></td></tr>
+        <tr><td>루프 감지</td><td class="num">252</td><td class="num">48.4</td><td class="num">92.1%</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p><strong>한도까지 가는 실행이 정상 종료보다 1.6배 오래 돌고, 그중 다섯에 넷이 헛수고.</strong> 이 구간을 40스텝쯤에서 끊으면 그 실행의 60%를 아낄 수 있습니다.</p>
+</section>
+
+<section>
+  <h2>핵심 원리</h2>
+
+  <h3>원리 1 · 결과는 못 맞히지만 비효율은 보입니다</h3>
+
+  <p>먼저 <strong>안 되는 것부터</strong> 확인했습니다. "이 실행이 최종적으로 틀릴 것인가"는 예측되지 않았습니다.</p>
+
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>예측 목표</th><th>Open-SWE-Traces</th><th>nebius</th></tr></thead>
+      <tbody>
+        <tr><td>최종 성패 (<code>resolved</code>)</td><td class="num">AUC 0.547 <span class="pill p-no">불가</span></td><td class="num">AUC 0.547 <span class="pill p-no">불가</span></td></tr>
+        <tr><td>한도 도달 (<code>max_iter</code>)</td><td>해당 라벨 없음</td><td class="num">AUC 0.752 <span class="pill p-ok">가능</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>서로 다른 과제, 다른 하네스, 다른 교사 모델인데 <strong>양쪽 다 0.547</strong>이 나왔습니다. 이는 곧 <em>에이전트가 답을 맞힐지는 초반 행동에 드러나지 않는다</em>는 것입니다.</p>
+
+  <p>대신 <strong>"오래 끌 것인가"는 보입니다.</strong> 모델이 실제로 학습한 가중치는 아래와 같습니다.</p>
+
+  <div class="weights">think    -0.38   ← 생각 도구를 덜 쓴다
+bash     +0.34   ← bash를 계속 두드린다
+arglen   -0.21   ← 명령이 짧다
+edit     +0.18
+n_tools  +0.14</div>
+
+  <p>한 문장으로: <strong>생각은 적게 하고, 짧은 명령으로 계속 둘러보기만 하는 에이전트가 한도까지 갑니다.</strong></p>
+
+  <p>사람의 직관과 일치한다는 점이 중요합니다. 계획 없이 이것저것 찔러보는 사람이 오래 걸리죠. 모델이 찾아낸 게 그것이고, 그래서 <strong>발표에서 설명할 수 있습니다.</strong> 설명할 수 없는 성능은 방어할 수 없습니다.</p>
+
+  <h3>원리 2 · 판정에는 최적 시점이 있습니다</h3>
+
+  <p>너무 이르면 판단할 정보가 없고, 너무 늦으면 이미 손실이 난 데다 구분도 어려워집니다. 실측한 곡선은 아래와 같습니다.</p>
+
+  <figure>
+    <div class="chart">
+      <svg viewBox="0 0 700 250" role="img" aria-label="스텝별 예측 성능 곡선, 40스텝에서 AUC 0.752로 정점">
+        <line x1="60" y1="200" x2="670" y2="200" stroke="var(--rule)" stroke-width="1"/>
+        <line x1="60" y1="30" x2="60" y2="200" stroke="var(--rule)" stroke-width="1"/>
+        <g font-family="IBM Plex Mono, monospace" font-size="11" fill="var(--ink-mute)">
+          <text x="52" y="204" text-anchor="end">0.60</text>
+          <text x="52" y="147" text-anchor="end">0.65</text>
+          <text x="52" y="90"  text-anchor="end">0.70</text>
+          <text x="52" y="34"  text-anchor="end">0.75</text>
+        </g>
+        <g stroke="var(--rule-soft)" stroke-width="1">
+          <line x1="60" y1="143" x2="670" y2="143"/><line x1="60" y1="86" x2="670" y2="86"/><line x1="60" y1="30" x2="670" y2="30"/>
+        </g>
+        <!-- 0.602,0.623,0.723,0.752,0.747,0.714,0.713 ; y = 200 - (v-0.60)*1133 -->
+        <polyline fill="none" stroke="var(--signal)" stroke-width="2.5"
+          points="90,197.7 187,173.9 284,60.6 381,26.8 478,32.5 575,69.1 672,70.2"/>
+        <g fill="var(--signal)">
+          <circle cx="90" cy="197.7" r="4"/><circle cx="187" cy="173.9" r="4"/><circle cx="284" cy="60.6" r="4"/>
+          <circle cx="381" cy="26.8" r="5.5"/><circle cx="478" cy="32.5" r="4"/><circle cx="575" cy="69.1" r="4"/><circle cx="672" cy="70.2" r="4"/>
+        </g>
+        <text x="381" y="18" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="12" font-weight="500" fill="var(--signal)">0.752</text>
+        <g font-family="IBM Plex Mono, monospace" font-size="11" fill="var(--ink-mute)">
+          <text x="90"  y="220" text-anchor="middle">10</text>
+          <text x="187" y="220" text-anchor="middle">20</text>
+          <text x="284" y="220" text-anchor="middle">30</text>
+          <text x="381" y="220" text-anchor="middle">40</text>
+          <text x="478" y="220" text-anchor="middle">50</text>
+          <text x="575" y="220" text-anchor="middle">60</text>
+          <text x="672" y="220" text-anchor="middle">70</text>
+        </g>
+        <text x="365" y="242" text-anchor="middle" font-family="IBM Plex Sans KR, sans-serif" font-size="12" fill="var(--ink-mute)">판정 시점 (스텝) · 전체 한도는 100스텝</text>
+      </svg>
+    </div>
+    <figcaption>한도 도달 예측의 테스트셋 AUC입니다. 각 시점에서 아직 살아있는 궤적만 대상으로 했습니다 — 실제 배치 상황과 동일한 조건이죠.</figcaption>
+  </figure>
+
+  <p><strong>20에서 30스텝 사이에 성능이 급등합니다</strong>(0.623 → 0.723). 그 전에는 모든 에이전트가 비슷하게 탐색하고, 그 지점을 넘어서면 행동 패턴이 갈리기 시작한다는 뜻입니다.</p>
+
+  <p>60스텝 이후 내려가는 것도 설명이 됩니다. 그때까지 살아남은 궤적 중에는 이미 한도 도달 예정인 것이 많아져 <strong>기저율이 9%에서 26%로 오릅니다.</strong> 남은 것들끼리는 서로 비슷해서 구분이 어려워지죠.</p>
+
+  <div class="note">
+    <b>이 곡선 자체가 결과물입니다.</b> "예측할 수 있다"보다 <b>"40% 지점이 최적이며, 그 이유는 정보 축적과 기저율 상승이 교차하기 때문"</b>이 훨씬 강한 발표 내용이 됩니다.
+  </div>
+
+  <h3>원리 3 · 끊는 기준은 데이터가 아니라 비용이 정합니다</h3>
+
+  <p>임계값을 낮추면 많이 아끼지만 <strong>성공했을 실행까지 죽입니다.</strong> 높이면 안전하지만 절감이 줄어들죠. 이건 성능 문제가 아니라 <strong>가치 판단</strong>입니다.</p>
+
+  <p>죽인 성공의 비용은 사람이 다시 붙어야 하는 시간이고, 안 끊은 실패의 비용은 태운 토큰입니다. <strong>둘의 교환비는 조직마다 다릅니다.</strong> 그래서 우리가 만드는 건 고정된 임계값이 아니라 <strong>비용을 입력받아 임계값을 내놓는 정책</strong>이어야 합니다.</p>
+
+  <p>이게 이 프로젝트에서 가장 방어하기 좋은 지점입니다. 모델 성능은 남이 더 잘 낼 수 있지만, <em>"무엇을 최적화할 것인가를 사용자가 정하게 하는 설계"</em>는 우리의 판단이니까요.</p>
+</section>
+
+<section>
+  <h2>근거</h2>
+
+  <p>모든 수치는 <code>nebius/SWE-rebench-openhands-trajectories</code> <strong>67,074건 전수</strong>에서 직접 계산했습니다. 표본 추정이 아닙니다.</p>
+
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>확인한 것</th><th>결과</th></tr></thead>
+      <tbody>
+        <tr><td>라벨 완전성</td><td>67,074건 <strong>전부</strong> <code>resolved</code> 보유. 불명값 없음</td></tr>
+        <tr><td>클래스 균형</td><td>실패 52.1% / 성공 47.9%. 불균형 처리 불필요</td></tr>
+        <tr><td>예측 대상 확보</td><td>한도 도달 6,003건 · 루프 252건</td></tr>
+        <tr><td>최종 성패 예측</td><td>AUC 0.547 — <strong>불가</strong> (독립된 두 데이터셋에서 동일)</td></tr>
+        <tr><td>한도 도달 예측</td><td><strong>AUC 0.752</strong> @ 40스텝 (70/30 분할 테스트셋)</td></tr>
+        <tr><td>사용한 모델</td><td>특징 8개 + 단순 로지스틱 회귀 — <strong>상한이 아니라 하한</strong></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>마지막 줄이 중요합니다. 0.752는 <strong>가장 단순한 방법으로 얻은 하한선</strong>입니다. 순서·추세 정보를 전혀 쓰지 않았고, 특징도 손으로 만든 여덟 개뿐이거든요. 개선 여지가 곧 우리 작업 분량이 됩니다.</p>
+</section>
+
+<section>
+  <h2>두 개의 경로</h2>
+
+  <p>이 시스템은 성격이 전혀 다른 두 덩어리로 나뉩니다. 뒤에서 계속 나오는 표현이라 먼저 정리해 둡니다.</p>
+
+  <div class="weights">오프라인   궤적 데이터셋 적재 → 파싱·품질검증 → 특징 추출 → 모델 학습 → 성능 평가
+                                                                    │
+                                                              학습된 모델
+                                                                    ↓
+온라인     실행 중 에이전트에서 스텝 수신 → 특징 갱신 → 판정 → 중단 신호 → 이력 기록</div>
+
+  <h3>오프라인 경로 · 이미 끝난 데이터로 하는 일</h3>
+
+  <p><strong>배치로 돌아갑니다.</strong> 시간 제약이 없고, 틀리면 다시 돌리면 됩니다. nebius 데이터 2GB를 받아 6.7만 건을 처리하고 AUC를 재는 작업이 여기 속합니다. 산출물은 <strong>학습된 예측 모델</strong>과 <strong>분석 결과</strong>입니다.</p>
+
+  <h3>온라인 경로 · 지금 돌아가는 에이전트를 상대하는 일</h3>
+
+  <p><strong>실시간입니다.</strong> 지연이 있으면 안 되고, 에이전트가 계속 돌고 있으니 되돌릴 수도 없습니다. 연결 끊김, 중단 신호 미도달, 중단과 자연 종료의 경쟁 같은 까다로운 예외가 전부 이 경로에서 나옵니다.</p>
+
+  <h3>왜 오프라인을 먼저 완성하는가</h3>
+
+  <p>오프라인이 모델을 만들고 온라인이 그 모델을 씁니다. 오프라인 없이는 온라인이 쓸 모델 자체가 없으니 순서는 자연히 정해집니다. 다만 <strong>순서를 지키는 이유는 그것만이 아닙니다.</strong></p>
+
+  <p>위험이 온라인 쪽에 몰려 있습니다. OpenHands 하네스에 붙는 게 생각보다 까다로울 수 있고, 실제 에이전트를 돌려야 하니 API 비용이 들고, 실시간이라 디버깅도 어렵습니다.</p>
+
+  <div class="note">
+    <b>온라인이 막혀도 오프라인만 있으면 이렇게 발표할 수 있습니다.</b><br><br>
+    <em>"궤적 6.7만 건을 분석해 40스텝 시점에 AUC 0.752로 예측 가능함을 보였고, 판정 시점과 임계값의 트레이드오프를 정량화했습니다."</em><br><br>
+    곡선도 있고 분석도 있고 대시보드도 있습니다. <b>"실제로 끊는 장면"만 없을 뿐이죠.</b> 반대로 온라인부터 손대다 막히면 남는 게 없습니다.
+  </div>
+
+  <p>참고로 <strong>오프라인 경로의 핵심은 이미 한 번 돌아갔습니다.</strong> 적재부터 평가까지 전체를 관통해 본 결과가 위의 근거 항목입니다. 다만 임시 스크립트 수준이라, 이걸 제대로 된 모듈 구조로 다시 짓는 것이 겨울방학 작업입니다.</p>
+
+  <p>즉 겨울방학은 <strong>"되는지 알아보는" 기간이 아니라 "되는 걸 제대로 만드는" 기간</strong>입니다. 이 프로젝트의 위험이 낮은 이유이기도 합니다.</p>
+</section>
+
+<section>
+  <h2>강점</h2>
+  <div class="stack">
+    <div class="item">
+      <h4>핵심 가설이 이미 검증됐습니다</h4>
+      <p>대부분의 캡스톤은 "일단 만들고 되나 보자"로 시작합니다. 우리는 <strong>된다는 것을 확인하고 만들기 시작합니다.</strong> 데이터도 이미 손에 있고요.</p>
+      <p class="k">심사에서 <b>기획의 체계성</b>을 물으면 실사 기록이 그대로 근거가 됩니다.</p>
+    </div>
+    <div class="item">
+      <h4>효과가 돈으로 환산됩니다</h4>
+      <p>토큰 절감률은 그대로 금액입니다. 대부분의 캡스톤이 "편리해집니다"에 그치는 것과 다르죠.</p>
+      <p class="k"><b>"그래서 얼마나 이득인가"</b>에 숫자로 답할 수 있습니다. 실용성과 경제성을 묻는 자리에서 유리합니다.</p>
+    </div>
+    <div class="item">
+      <h4>희소합니다</h4>
+      <p>학부 졸업작품에서 에이전트 실행 감시 사례를 찾기 어렵습니다. 퀀트 시스템이나 챗봇은 지천이고요.</p>
+      <p class="k"><b>기존 기술·제품과 뭐가 다른가</b>를 물었을 때 답이 명확합니다.</p>
+    </div>
+    <div class="item">
+      <h4>실패해도 남습니다</h4>
+      <p>모델 성능이 더 안 올라도 파이프라인·감시 구조·측정 결과는 남습니다. 온라인 감시가 막혀도 오프라인 분석만으로 발표가 성립하도록 설계할 겁니다.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>약점</h2>
+  <p>같이 하기로 하면 이것들도 함께 떠안는 겁니다.</p>
+  <div class="stack">
+    <div class="item">
+      <h4>설명에 세 단계가 필요합니다 <span class="pill p-warn">가장 실질적</span></h4>
+      <p>퀀트는 "돈 법니다", 챗봇은 "말 겁니다"로 끝납니다. 우리는 <em>"에이전트가 코딩을 하는데 → 오래 끄는 실행이 낭비니까 → 중간에 끊는다"</em>를 거쳐야 하죠. 비전공 심사위원이나 인사팀 앞에서 불리합니다.</p>
+      <p class="k"><b>대응</b> — 한 문장 버전을 전원이 외웁니다. <b>"AI가 코딩하다 헤맬 걸 미리 알아채고 끊는 도구입니다. 안 끊으면 돈이 샙니다."</b></p>
+    </div>
+    <div class="item">
+      <h4>예측하는 것이 "실패"가 아니라 "느림"입니다</h4>
+      <p>한도 도달은 81.8%가 실패지만 100%는 아닙니다. 우리가 잡는 건 <strong>비효율이지 오답이 아닙니다.</strong> 이걸 "실패 예측"으로 포장하면 질의응답에서 무너집니다.</p>
+      <p class="k"><b>대응</b> — 처음부터 "비효율 감지"로 부릅니다. 정직하게 말하면 오히려 <b>"안 되는 것을 먼저 확인했다"</b>는 강점이 됩니다.</p>
+    </div>
+    <div class="item">
+      <h4>실사용자가 주변에 없습니다</h4>
+      <p>이 도구의 사용자는 "에이전트를 대량으로 돌리는 팀"인데 학교 안에는 없습니다.</p>
+      <p class="k"><b>대응</b> — 사용자를 구체적으로 지목합니다. <b>"Claude Code나 Cursor를 CI에 붙여 자동으로 돌리는 팀"</b>처럼요.</p>
+    </div>
+    <div class="item">
+      <h4>AUC 0.752는 완벽하지 않습니다</h4>
+      <p>작동점에 따라 오판이 남습니다. 성공할 실행을 죽이는 사고가 반드시 발생하죠.</p>
+      <p class="k"><b>대응</b> — 숨기지 말고 <b>트레이드오프 곡선으로 정면 제시</b>합니다. 오판율을 사용자가 고르게 하는 것이 원리 3의 내용입니다.</p>
+    </div>
+    <div class="item">
+      <h4>미완성 리스크가 있습니다</h4>
+      <p>온라인 감시와 하네스 연동이 붙습니다. 챗봇류는 거의 확실히 완성되지만 우리는 아니에요.</p>
+      <p class="k"><b>대응</b> — <b>오프라인 경로를 먼저 완성</b>하고 온라인을 그 위에 얹습니다. 순서를 뒤집지 않습니다.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>하지 않을 것</h2>
+  <p>스코프가 새는 것을 막기 위해 미리 못박아 둡니다. 아래 항목은 <strong>논의 대상이 아니라 결정 사항</strong>입니다.</p>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>하지 않습니다</th><th>이유</th></tr></thead>
+      <tbody>
+        <tr><td>최종 성패 예측</td><td>독립된 두 데이터셋에서 AUC 0.547. 재현된 음성 결과입니다</td></tr>
+        <tr><td>"AI의 한계를 규명한다" 류의 표현</td><td>질의응답에서 방어 불가. 정확한 범위는 "이 실행이 오래 끌 것인지 판정한다"뿐입니다</td></tr>
+        <tr><td>연구적 발견을 억지로 만들기</td><td>캡스톤 심사는 연구 신규성을 보지 않습니다. 이건 <strong>종합설계</strong> 과목이에요</td></tr>
+        <tr><td>여러 하네스 동시 지원</td><td>OpenHands 하나로 고정합니다. 일반화는 여유가 생기면요</td></tr>
+        <tr><td>AI 패치 회귀 위험 분석</td><td>겨울방학까지 핵심이 끝났을 때만 확장합니다. 아니면 버립니다</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section>
+  <h2>우리가 이미 틀렸던 것</h2>
+
+  <p>여기까지 오는 동안 몇 번 틀렸습니다. <strong>같은 실수를 반복하지 않기 위해, 그리고 잘못된 수치가 계획서로 옮겨가지 않게</strong> 기록해 둡니다.</p>
+
+  <div class="stack">
+    <div class="item">
+      <h4>"실패율 85%" → 실제 52.1%</h4>
+      <p>불명값 <code>-1</code>을 실패로 잘못 세었습니다. 요약 통계의 평균만 보고 분포를 가정한 결과였죠. <strong>히스토그램을 확인하니 완전히 달랐습니다.</strong></p>
+    </div>
+    <div class="item">
+      <h4>"저쪽 데이터셋엔 테스트 환경이 없어서 라벨이 없다" → 양쪽 다 있었습니다</h4>
+      <p>두 출처를 직접 열어보니 <code>FAIL_TO_PASS</code>와 Docker 이미지가 모두 있었습니다. 진짜 이유는 <strong>36만 건을 채점할 이유가 그들에게 없었다는 것</strong>이었습니다.</p>
+    </div>
+    <div class="item">
+      <h4>"데이터셋 정제 방식이 실패 예측 가능성을 결정한다" → 동어반복이었습니다</h4>
+      <p>한도 초과 궤적을 지운 데이터셋에서 한도 초과를 예측할 수 없는 건 당연합니다. <strong>예측 가능성이 사라진 게 아니라 예측 대상이 사라진 것</strong>이었죠. 발견처럼 보였지만 아니었습니다.</p>
+    </div>
+  </div>
+
+  <div class="note warn">
+    <b>공통 교훈이 하나 있습니다.</b> 세 번 다 <b>데이터를 열어보기 전에 결론을 세웠기 때문에</b> 생긴 오류입니다. 앞으로 수치를 문서에 적을 때는 <b>어디서 계산했는지</b>를 함께 적기로 합니다. 표본인지 전수인지, 어느 스플릿인지요.
+  </div>
+</section>
+
+<section>
+  <h2>이 프로젝트가 실패한다면</h2>
+  <p>미리 예상되는 실패 경로와 차단 장치입니다.</p>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>실패 경로</th><th>차단 장치</th></tr></thead>
+      <tbody>
+        <tr><td>하네스 연동에서 막혀 온라인 감시가 안 붙습니다</td><td>오프라인 경로만으로 발표가 성립하도록 설계합니다. 온라인은 얹는 것입니다</td></tr>
+        <tr><td>모델 성능이 0.752에서 더 안 오릅니다</td><td>이미 확보한 수치가 결과입니다. 곡선과 트레이드오프 분석이 본체입니다</td></tr>
+        <tr><td>각자 자기 파트만 하고 연결이 안 됩니다</td><td>모듈 단위로 담당을 나누되, 요구사항 ID를 학기 초에 합의하고 각자 자기 ID를 설계·시험까지 끌고 갑니다</td></tr>
+        <tr><td>스코프가 계속 늘어납니다</td><td>위 "하지 않을 것" 표를 변경하려면 팀 전체 합의를 거칩니다</td></tr>
+        <tr><td>발표에서 "그래서 이게 왜 필요한데요"에 막힙니다</td><td>한도 도달 실행의 낭비 규모(1.6배, 81.8% 헛수고)를 첫 슬라이드에 둡니다</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section>
+  <h2>각자 무엇을 얻는가</h2>
+  <p>솔직히 말해서, 이 프로젝트에서 배우는 것이 사람마다 다릅니다.</p>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>맡는 부분</th><th>남는 것</th></tr></thead>
+      <tbody>
+        <tr><td>데이터 경로 (수집·품질)</td><td>수만 건 규모 파케이 처리, 스키마 설계, 데이터 검증 — 데이터 엔지니어링 직군에 직결됩니다</td></tr>
+        <tr><td>모델 경로 (예측·평가)</td><td>특징 공학, 분할 평가, AUC·작동점 분석 — <strong>모델을 만드는 것보다 평가하는 능력</strong>이 남습니다</td></tr>
+        <tr><td>실행 경로 (감시·정책)</td><td>실시간 스트림 처리, 외부 시스템 연동, 정책 엔진 — 백엔드·플랫폼 직군입니다</td></tr>
+        <tr><td>표현 경로 (대시보드)</td><td>데이터 시각화, 상태 표현 설계 — 다만 <strong>이 파트만 맡으면 남는 게 가장 적습니다.</strong> 다른 축과 겸하시길 권합니다</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<hr class="apx-rule">
+
+<section class="apx">
+  <span class="eyebrow">별첨</span>
+  <h2 class="apx-h1">측정 및 조사 기록 전문</h2>
+  <p class="apx-lead">본문의 주장을 뒷받침하는 원자료다. <strong>읽기 쉬움보다 정확성을 목표로 작성했다.</strong> 모든 수치에 산출 근거(전수/표본)를 병기한다. 조사 시점은 2026년 9월 6일이다.</p>
+
+  <h3 class="apx-h2">별첨 A · 채택 데이터셋 실측</h3>
+  <p class="apx-p"><code>nebius/SWE-rebench-openhands-trajectories</code> — 67,074행, 파케이 2,079.5MB, 단일 샤드, 17개 row group. 하네스는 OpenHands 단일. 생성 모델은 Qwen3-Coder-480B-A35B-Instruct.</p>
+
+  <p class="apx-p"><strong>필드 구성</strong> (10개)</p>
+  <div class="apx-code">trajectory_id          string
+instance_id            string
+repo                   string
+trajectory             list&lt;struct&lt;content, name, role, tool_call_id, tool_calls&gt;&gt;
+tools                  list&lt;struct&lt;function&lt;description, name, parameters&gt;, type&gt;&gt;
+model_patch            string
+exit_status            string
+resolved               int64      (0 또는 1, 불명값 없음)
+gen_tests_correct      double
+pred_passes_gen_tests  double</div>
+
+  <p class="apx-p"><strong>A-1. 종료 사유 × 최종 성패</strong> — 앞 20스텝 이상인 67,072건 <span class="tag">전수</span></p>
+  <div class="table-scroll"><table>
+    <thead><tr><th><code>exit_status</code></th><th class="num">건수</th><th class="num">실패</th><th class="num">성공</th><th class="num">실패율</th></tr></thead>
+    <tbody>
+      <tr><td><code>submit</code></td><td class="num">60,739</td><td class="num">29,719</td><td class="num">31,020</td><td class="num">48.9%</td></tr>
+      <tr><td><code>RuntimeError: Agent reached maximum iteration. Current iteration: 100, max iteration: 100</code></td><td class="num">6,003</td><td class="num">4,910</td><td class="num">1,093</td><td class="num">81.8%</td></tr>
+      <tr><td><code>AgentStuckInLoopError: Agent got stuck in a loop</code></td><td class="num">252</td><td class="num">232</td><td class="num">20</td><td class="num">92.1%</td></tr>
+      <tr><td>기타 오류</td><td class="num">42</td><td class="num">31</td><td class="num">11</td><td class="num">73.8%</td></tr>
+      <tr><td><code>Timeout: litellm.Timeout: APITimeoutError</code></td><td class="num">36</td><td class="num">19</td><td class="num">17</td><td class="num">52.8%</td></tr>
+      <tr><td><strong>합계</strong></td><td class="num"><strong>67,072</strong></td><td class="num"><strong>34,911</strong></td><td class="num"><strong>32,161</strong></td><td class="num"><strong>52.1%</strong></td></tr>
+    </tbody>
+  </table></div>
+  <p class="apx-note">반복 한도는 <strong>100스텝</strong>으로 설정되어 있다. 이 값은 데이터 생성 시점의 하네스 설정이며 우리가 정한 것이 아니다.</p>
+
+  <p class="apx-p"><strong>A-2. 종료 사유별 스텝 수</strong> <span class="tag">전수</span> — 스텝은 <code>tool_calls</code>를 포함한 <code>assistant</code> 메시지 개수로 정의</p>
+  <div class="table-scroll"><table>
+    <thead><tr><th>종료 사유</th><th class="num">n</th><th class="num">평균</th><th class="num">중앙값</th><th class="num">최대</th></tr></thead>
+    <tbody>
+      <tr><td><code>submit</code></td><td class="num">60,739</td><td class="num">61.0</td><td class="num">59.0</td><td class="num">100</td></tr>
+      <tr><td>한도 도달</td><td class="num">6,003</td><td class="num">99.0</td><td class="num">100.0</td><td class="num">100</td></tr>
+      <tr><td>루프 감지</td><td class="num">252</td><td class="num">48.4</td><td class="num">44.5</td><td class="num">97</td></tr>
+      <tr><td>기타 오류</td><td class="num">42</td><td class="num">52.2</td><td class="num">44.0</td><td class="num">98</td></tr>
+      <tr><td>타임아웃</td><td class="num">36</td><td class="num">32.9</td><td class="num">29.5</td><td class="num">68</td></tr>
+    </tbody>
+  </table></div>
+
+  <p class="apx-p"><strong>A-3. 사전 표본 조사</strong> — HF datasets-server <code>/rows</code> API로 13개 오프셋에서 각 100행씩 <span class="tag">표본 1,300</span></p>
+  <div class="apx-code">submit                                             1,153  (88.7%)
+RuntimeError: Agent reached maximum iteration…       136  (10.5%)
+AgentStuckInLoopError: Agent got stuck in a loop       9  ( 0.7%)
+Timeout: litellm.Timeout                               1  ( 0.1%)
+AttributeError: 'str' object has no attribute 'get'    1  ( 0.1%)
+resolved=0 701 (53.9%) / resolved=1 599 (46.1%)</div>
+  <p class="apx-note">표본과 전수의 차이는 1%p 내외로, 표본이 대표성을 가졌음을 사후 확인했다.</p>
+
+  <h3 class="apx-h2">별첨 B · 예측 성능 측정 전문</h3>
+
+  <p class="apx-p"><strong>B-1. 단일 특징 성능</strong> — 앞 20스텝 고정 창, 목표는 한도 도달 <span class="tag">전수</span></p>
+  <div class="table-scroll"><table>
+    <thead><tr><th>특징</th><th class="num">한도도달 평균</th><th class="num">정상종료 평균</th><th class="num">Cohen d</th><th class="num">AUC</th></tr></thead>
+    <tbody>
+      <tr><td><code>arglen</code></td><td class="num">129.87</td><td class="num">139.02</td><td class="num">−0.377</td><td class="num">0.410</td></tr>
+      <tr><td><code>think</code></td><td class="num">1.06</td><td class="num">1.26</td><td class="num">−0.427</td><td class="num">0.414</td></tr>
+      <tr><td><code>bash</code></td><td class="num">9.77</td><td class="num">9.20</td><td class="num">+0.264</td><td class="num">0.574</td></tr>
+      <tr><td><code>edit</code></td><td class="num">9.17</td><td class="num">9.53</td><td class="num">−0.170</td><td class="num">0.453</td></tr>
+      <tr><td><code>obslen</code></td><td class="num">2,826.81</td><td class="num">2,976.03</td><td class="num">−0.125</td><td class="num">0.458</td></tr>
+      <tr><td><code>errs</code></td><td class="num">3.58</td><td class="num">3.78</td><td class="num">−0.099</td><td class="num">0.473</td></tr>
+      <tr><td><code>n_tools</code></td><td class="num">2.97</td><td class="num">2.98</td><td class="num">−0.070</td><td class="num">0.493</td></tr>
+      <tr><td><code>dup</code></td><td class="num">0.22</td><td class="num">0.22</td><td class="num">−0.009</td><td class="num">0.499</td></tr>
+    </tbody>
+  </table></div>
+  <p class="apx-note">AUC가 0.5 미만인 것은 방향이 반대라는 뜻이며, 예측력이 없다는 뜻이 아니다. <code>arglen</code> 0.410은 방향을 뒤집으면 0.590이다.</p>
+
+  <p class="apx-p"><strong>B-2. 목표별 결합 성능</strong> — 특징 8개, 앞 20스텝, 로지스틱 회귀, 70/30 분할 테스트셋</p>
+  <div class="table-scroll"><table>
+    <thead><tr><th>목표</th><th class="num">양성</th><th class="num">음성</th><th class="num">AUC</th><th>상위 가중치</th></tr></thead>
+    <tbody>
+      <tr><td>A · 한도 도달</td><td class="num">6,003</td><td class="num">60,739</td><td class="num"><strong>0.622</strong></td><td class="code">think −0.38 · bash +0.34 · arglen −0.21 · edit +0.18 · n_tools +0.14</td></tr>
+      <tr><td>A+ · 한도 도달 또는 루프</td><td class="num">6,255</td><td class="num">60,739</td><td class="num">0.610</td><td class="code">think −0.42 · bash +0.30 · arglen −0.20</td></tr>
+      <tr><td>B · 최종 실패</td><td class="num">34,911</td><td class="num">32,161</td><td class="num">0.547</td><td class="code">arglen −0.14 · bash +0.05 · obslen +0.03</td></tr>
+      <tr><td>C · <code>submit</code> 내부 실패</td><td class="num">29,719</td><td class="num">31,020</td><td class="num">0.546</td><td class="code">arglen −0.11 · obslen +0.05 · dup −0.04</td></tr>
+    </tbody>
+  </table></div>
+
+  <p class="apx-p"><strong>B-3. 판정 시점별 성능 곡선</strong> — 각 시점에서 해당 스텝 수 이상인 궤적만 대상</p>
+  <div class="table-scroll"><table>
+    <thead><tr><th class="num">시점</th><th class="num">한도도달</th><th class="num">정상종료</th><th class="num">기저율</th><th class="num">AUC (목표 A)</th><th class="num">AUC (목표 B)</th></tr></thead>
+    <tbody>
+      <tr><td class="num">10</td><td class="num">6,003</td><td class="num">60,739</td><td class="num">9.0%</td><td class="num">0.602</td><td class="num">0.533</td></tr>
+      <tr><td class="num">20</td><td class="num">6,003</td><td class="num">60,739</td><td class="num">9.0%</td><td class="num">0.623</td><td class="num">0.547</td></tr>
+      <tr><td class="num">30</td><td class="num">6,003</td><td class="num">60,650</td><td class="num">9.0%</td><td class="num">0.723</td><td class="num">0.588</td></tr>
+      <tr><td class="num">40</td><td class="num">6,000</td><td class="num">57,225</td><td class="num">9.5%</td><td class="num"><strong>0.752</strong></td><td class="num">0.598</td></tr>
+      <tr><td class="num">50</td><td class="num">5,986</td><td class="num">45,108</td><td class="num">11.7%</td><td class="num">0.747</td><td class="num">0.592</td></tr>
+      <tr><td class="num">60</td><td class="num">5,966</td><td class="num">29,644</td><td class="num">16.8%</td><td class="num">0.714</td><td class="num">0.586</td></tr>
+      <tr><td class="num">70</td><td class="num">5,925</td><td class="num">17,018</td><td class="num">25.8%</td><td class="num">0.713</td><td class="num">0.584</td></tr>
+    </tbody>
+  </table></div>
+  <p class="apx-note">목표 B(최종 실패)는 어느 시점에서도 0.6을 넘지 못한다. 목표 A는 40스텝에서 정점을 이루고 이후 하락하는데, 대상 궤적 수가 57,225에서 17,018로 줄고 기저율이 9.5%에서 25.8%로 오르는 것과 동시에 일어난다.</p>
+
+  <h3 class="apx-h2">별첨 C · 측정 방법</h3>
+  <p class="apx-p"><strong>스텝 정의</strong> — <code>trajectory</code> 배열에서 <code>role=="assistant"</code>이면서 <code>tool_calls</code>가 비어 있지 않은 메시지를 한 스텝으로 본다. 바로 다음 <code>role=="tool"</code> 메시지의 <code>content</code>를 그 스텝의 관측 결과로 짝지었다.</p>
+  <p class="apx-p"><strong>특징 8종</strong> — 모두 앞 N스텝 고정 창에서 산출. 창 크기로 나눠 정규화(<code>n_tools</code> 제외).</p>
+  <div class="apx-code">n_tools   창 안에서 사용된 서로 다른 도구 종류 수
+bash      execute_bash / bash 호출 비율
+edit      str_replace_editor 호출 비율
+think     think 도구 호출 비율
+dup       인자 문자열이 앞선 스텝과 완전히 동일한 비율
+errs      관측 결과에 오류 패턴이 일치한 스텝 비율
+obslen    스텝당 관측 결과 평균 문자 수
+arglen    스텝당 도구 인자 평균 문자 수</div>
+  <p class="apx-p"><strong>오류 패턴 정규식</strong></p>
+  <div class="apx-code">(Traceback|Error|error:|No such file|command not found
+ |SyntaxError|FAILED|Exception|not found|Permission denied)</div>
+  <p class="apx-p"><strong>모델</strong> — 표준화 후 절편 포함 로지스틱 회귀. 경사하강 900회, 학습률 0.3. 클래스 불균형은 양성 표본에 <code>음성수/양성수</code> 가중치를 부여해 보정. 난수 시드 0으로 섞은 뒤 앞 70%를 학습, 뒤 30%를 테스트에 사용.</p>
+  <p class="apx-p"><strong>AUC</strong> — 순위 기반(Mann–Whitney U) 방식으로 계산. 동점은 평균 순위로 처리.</p>
+  <p class="apx-note">교차검증을 하지 않았고 하이퍼파라미터 탐색도 없다. <strong>이 수치들은 성능의 상한이 아니라 하한으로 읽어야 한다.</strong></p>
+
+  <h3 class="apx-h2">별첨 D · 대조군 조사 기록</h3>
+  <p class="apx-p">최초 후보였던 <code>nvidia/Open-SWE-Traces</code>에 대한 조사다. 최종 채택하지 않았으나 목표 B(최종 실패 예측)의 불가 판정을 <strong>독립적으로 재현한 근거</strong>이므로 기록해 둔다.</p>
+
+  <p class="apx-p"><strong>D-1. 구성</strong> — 전체 511,668행 / 파케이 42.6GB / 파일 212개</p>
+  <div class="table-scroll"><table>
+    <thead><tr><th>config / split</th><th class="num">행</th><th class="num">용량</th><th>과제 출처</th><th><code>resolved</code></th></tr></thead>
+    <tbody>
+      <tr><td class="code">v1.0 / openhands</td><td class="num">84,066</td><td class="num">7.52GB</td><td class="code">nebius/SWE-rebench-V2</td><td>−1·0·1</td></tr>
+      <tr><td class="code">v1.0 / sweagent</td><td class="num">67,153</td><td class="num">5.49GB</td><td class="code">nebius/SWE-rebench-V2</td><td>−1·0·1</td></tr>
+      <tr><td class="code">v1.1 / openhands</td><td class="num">80,630</td><td class="num">8.63GB</td><td class="code">AweAI-Team/Scale-SWE</td><td>전부 −1</td></tr>
+      <tr><td class="code">v1.1 / sweagent</td><td class="num">77,261</td><td class="num">6.29GB</td><td class="code">AweAI-Team/Scale-SWE</td><td>전부 −1</td></tr>
+      <tr><td class="code">v1.1 / minisweagent</td><td class="num">95,291</td><td class="num">3.99GB</td><td class="code">AweAI-Team/Scale-SWE</td><td>전부 −1</td></tr>
+      <tr><td class="code">v1.2 / minisweagent</td><td class="num">107,267</td><td class="num">10.69GB</td><td class="code">AweAI-Team/Scale-SWE</td><td>전부 −1</td></tr>
+    </tbody>
+  </table></div>
+
+  <p class="apx-p"><strong>D-2. 라벨 분포</strong> <span class="tag">표본 20,000 × 2</span> — HF 통계 API의 히스토그램과 평균에서 역산</p>
+  <div class="table-scroll"><table>
+    <thead><tr><th>split</th><th class="num">평균</th><th class="num">성공 1</th><th class="num">실패 0</th><th class="num">불명 −1</th><th class="num">라벨 성공률</th></tr></thead>
+    <tbody>
+      <tr><td class="code">v1.0/openhands</td><td class="num">0.12125</td><td class="num">6,816</td><td class="num">8,793</td><td class="num">4,391</td><td class="num">43.7%</td></tr>
+      <tr><td class="code">v1.0/sweagent</td><td class="num">0.15035</td><td class="num">7,459</td><td class="num">8,089</td><td class="num">4,452</td><td class="num">48.0%</td></tr>
+    </tbody>
+  </table></div>
+  <p class="apx-note">역산 방식: 히스토그램 구간 <code>[−1,0)</code>이 −1의 개수를 직접 준다. 평균에 표본 수를 곱한 값이 <code>(성공수 − 불명수)</code>이므로 성공 수가 결정되고, 나머지가 실패 수다.</p>
+
+  <p class="apx-p"><strong>D-3. 궤적 길이</strong> <span class="tag">표본 20,000 × 2</span> — 메시지 수 기준(스텝의 약 2배)</p>
+  <div class="apx-code">v1.0/openhands   최소 23  중앙값 109  평균 118.63  표준편차 47.72  최대 401
+v1.0/sweagent    최소 17  중앙값 135  평균 146.83  표준편차 62.78  최대 401</div>
+
+  <p class="apx-p"><strong>D-4. 직접 계산한 분리도</strong> — 파케이 샤드 2개를 내려받아 계산</p>
+  <div class="apx-code">v1.0/sweagent  0027.parquet  32.6MB  334행 → 라벨 227건 (성공률 44.1%)
+  스텝 수:  성공 평균 131.6 / 실패 평균 134.9      Cohen d −0.106
+  초반 30% 최대 분리도:  edit  Cohen d −0.172
+
+v1.0/openhands 0034.parquet  43.0MB  463행 → 라벨 341건 (성공률 26.4%)
+  스텝 수:  성공 평균 94.5 / 실패 평균 100.1      Cohen d −0.237
+  초반 30% 최대 분리도:  obslen Cohen d −0.317, errrate +0.269, dup +0.251</div>
+  <p class="apx-note">두 샤드 모두 <code>reasoning_content</code>가 전부 비어 있었다(0/334, 0/463). 논문은 전체의 51.7%가 사고 과정을 포함한다고 기술하므로, 특정 샤드에 몰려 있거나 파케이 변환 과정에서 누락된 것으로 보인다. <strong>확인하지 못했다.</strong></p>
+  <p class="apx-note">일부 특징은 두 샤드에서 부호가 뒤집혔다(<code>dup</code> −0.092 → +0.251, <code>errrate</code> −0.027 → +0.269). 신호가 아니라 잡음일 가능성이 높다는 근거로 사용했다.</p>
+
+  <p class="apx-p"><strong>D-5. 논문에서 인용한 수치</strong> — <em>Open-SWE-Traces: Advancing Dual-Mode Multilingual Distillation for Software Engineering Agents</em></p>
+  <div class="apx-code">궤적 총수                207,489
+해결된 패치               65,244  (채점 완료분 대비 40.6%)
+사고 과정 포함 비율        51.7%
+OpenHands 출처 비율        50.8%
+교사 모델                 MiniMax-M2.5 (사고 포함) / Qwen3.5-122B-A10B (사고 없음)
+하네스                    MOpenHands / MSWE-agent
+과제 출처                 SWE-rebench v2의 실제 PR 20,000건, 9개 언어
+라이선스 필터             MIT / Apache-2.0 / BSD 계열
+
+턴 수 (Table 1)
+  OpenHands + 사고        58.22 턴
+  OpenHands − 사고        94.08 턴, 턴당 287.7 토큰
+  SWE-Agent + 사고        74.82 턴, 턴당 267.6 토큰
+
+언어 분포 (Table 2)      Python 23.2 / Go 22.6 / TypeScript 17.8 / JavaScript 14.2 %
+
+미해결 궤적 포함 효과
+  해결분만 학습           SWE-bench Multilingual 49.6%
+  전체 코퍼스 학습        SWE-bench Multilingual 57.1%   (+7.5%p)
+
+벤치마크 성능            Verified 61.7% / Multilingual 57.1% / Pro 36.8%</div>
+
+  <p class="apx-p"><strong>D-6. 논문이 밝힌 정제 단계</strong></p>
+  <div class="apx-code">1단계  실행 집계와 런타임 검증
+       예기치 못한 환경 예외로 손상된 궤적 폐기
+
+2단계  행동 기반 가지치기 — 세 가지 실패 양상 제거
+       (가) 반복 한도에 도달한 궤적
+       (나) 빈 패치 또는 테스트 수트를 수정한 궤적
+       (다) 도구 사용이 비정상인 궤적 (형식 오류, 불법 동시 호출)
+
+사후   git 조작 탐지 — TrajectoryScanner, AST 기반 명령 감사
+       저장소 메타데이터 탈취 또는 git 이력에서 정답을 참조한 궤적 제거
+       2026년 8월 26일자 추가 필터</div>
+  <p class="apx-note">2단계 (가)와 (나)가 본 프로젝트의 예측 대상을 제거한 항목이다. 이 데이터셋에 <code>max_iter</code>에 해당하는 라벨이 존재하지 않는 직접적 원인이다.</p>
+
+  <p class="apx-p"><strong>D-7. 라벨 부재 원인 확인</strong> — 두 과제 출처의 필드를 직접 대조한 결과</p>
+  <div class="table-scroll"><table>
+    <thead><tr><th></th><th><code>nebius/SWE-rebench-V2</code></th><th><code>AweAI-Team/Scale-SWE</code></th></tr></thead>
+    <tbody>
+      <tr><td>테스트 세트</td><td class="code">FAIL_TO_PASS, PASS_TO_PASS</td><td class="code">FAIL_TO_PASS, PASS_TO_PASS</td></tr>
+      <tr><td>실행 환경</td><td class="code">image_name, install_config</td><td class="code">image_url, pre_commands</td></tr>
+      <tr><td>채점 스크립트</td><td class="code">test_patch</td><td class="code">f2p_patch, f2p_script</td></tr>
+    </tbody>
+  </table></div>
+  <p class="apx-note">양쪽 모두 채점에 필요한 재료를 갖추고 있으며, v1.1·v1.2 궤적도 <code>metadata</code>(<code>reference_patch</code>, <code>model_patch</code>, <code>category</code>)는 v1.0과 동일하다. 따라서 라벨 부재는 <strong>기술적 불가가 아니라 채점을 수행하지 않은 결과</strong>다. 360,449건을 채점하려면 궤적마다 컨테이너를 기동해 테스트를 실행해야 하며, SFT를 목적으로 하는 저자들에게는 D-5의 실험 결과상 해당 라벨이 필요하지 않았다.</p>
+
+  <h3 class="apx-h2">별첨 E · 검토 후 제외한 데이터셋</h3>
+  <div class="table-scroll"><table>
+    <thead><tr><th>데이터셋</th><th class="num">행</th><th class="num">용량</th><th>제외 사유</th></tr></thead>
+    <tbody>
+      <tr><td class="code">nvidia/SWE-Zero-openhands-trajectories</td><td class="num">318,115</td><td class="num">12.21GB</td><td><code>resolved</code> 필드 자체가 없음</td></tr>
+      <tr><td class="code">nvidia/SWE-Hero-openhands-trajectories</td><td class="num">34,269</td><td class="num">2.40GB</td><td>동일</td></tr>
+      <tr><td class="code">AlienKevin/SWE-ZERO-12M-trajectories</td><td class="num">12,290,800</td><td class="num">35.97GB</td><td><code>exit_status</code>는 있으나 <code>resolved</code> 없음</td></tr>
+      <tr><td class="code">nebius/SWE-agent-trajectories</td><td class="num">80,036</td><td class="num">1.11GB</td><td><code>exit_status</code>·<code>eval_logs</code> 보유. <strong>보류 후보</strong> — 하네스가 SWE-agent라 일반화 검증에 쓸 수 있음</td></tr>
+      <tr><td class="code">SWE-bench/SWE-smith-trajectories</td><td class="num">76,002</td><td class="num">3.17GB</td><td><code>resolved</code>는 있으나 <code>exit_status</code> 없음 — 목표 A 불가</td></tr>
+      <tr><td class="code">nvidia/Open-SWE-Traces</td><td class="num">511,668</td><td class="num">42.60GB</td><td>한도 초과·루프 궤적이 정제 과정에서 제거됨. <strong>대조군으로 유지</strong></td></tr>
+    </tbody>
+  </table></div>
+
+  <h3 class="apx-h2">별첨 F · 수치의 출처 구분</h3>
+  <p class="apx-p">본 문서에 등장하는 수치는 산출 방식이 셋으로 나뉜다. <strong>계획서나 발표 자료로 옮길 때 반드시 구분할 것.</strong></p>
+  <div class="table-scroll"><table>
+    <thead><tr><th>구분</th><th>해당 수치</th><th>신뢰 수준</th></tr></thead>
+    <tbody>
+      <tr><td><span class="tag">전수</span> 직접 계산</td><td>별첨 A 전체, 별첨 B 전체</td><td>확정. 67,072건 전수 처리</td></tr>
+      <tr><td><span class="tag">표본</span> 추정</td><td>별첨 D-2, D-3 (각 20,000행), A-3 (1,300행)</td><td>대표성은 A-3에서 사후 확인됨</td></tr>
+      <tr><td><span class="tag">인용</span> 외부 문헌</td><td>별첨 D-5, D-6</td><td>원문 그대로. 검증하지 않음</td></tr>
+    </tbody>
+  </table></div>
+  <p class="apx-note">별첨 D-4는 샤드 2개(334행, 463행)만 사용했으므로 표본 크기가 작다. 방향성 판단에는 썼으나 <strong>수치 자체를 인용하지 말 것.</strong></p>
+
+  <h3 class="apx-h2">별첨 G · 미확인 사항</h3>
+  <div class="table-scroll"><table>
+    <thead><tr><th>항목</th><th>내용</th></tr></thead>
+    <tbody>
+      <tr><td><code>reasoning_content</code> 부재</td><td>대조군 샤드 2개에서 전부 비어 있었으나 논문은 51.7%가 사고 과정을 포함한다고 기술. 원인 미확인</td></tr>
+      <tr><td>Open-SWE-Traces 전수 라벨 분포</td><td>HF <code>/filter</code> API가 500 오류와 타임아웃으로 실패. 표본 추정치만 확보</td></tr>
+      <tr><td>작동점 성능</td><td>AUC만 측정했고 특정 임계값에서의 정밀도·재현율은 미측정</td></tr>
+      <tr><td>비용 환산</td><td>스텝 수는 확보했으나 토큰 수는 미확보. 금액 환산의 근거가 아직 없음</td></tr>
+      <tr><td>하네스 간 일반화</td><td>OpenHands 데이터로만 검증. SWE-agent 전이 여부 미확인</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<footer>
+  <p>데이터 — <a href="https://huggingface.co/datasets/nebius/SWE-rebench-openhands-trajectories">nebius/SWE-rebench-openhands-trajectories</a> (67,074건, 2.08GB) · 대조군 <a href="https://huggingface.co/datasets/nvidia/Open-SWE-Traces">nvidia/Open-SWE-Traces</a> · 논문 <a href="https://arxiv.org/html/2606.16038">arXiv 2606.16038</a> · 선행 연구 <a href="https://arxiv.org/html/2511.00197">arXiv 2511.00197</a></p>
+  <p style="margin-top:.7rem">계산 스크립트와 내려받은 원자료는 프로젝트 폴더의 <code>data/</code>에 있다. 조사 시점 2026년 9월 6일.</p>
+</footer>
+
+</div>

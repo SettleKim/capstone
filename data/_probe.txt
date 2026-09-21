@@ -1,0 +1,45 @@
+=== v1.0/sweagent  first 10 rows ===
+[0] resolved= 0 lang=python      msgs= 97 assistant= 48 tool= 47 cat=bug-fix ref_files=5 ref_lines=19 repo=getmoto/moto
+[1] messages unparsed type=<class 'str'>
+[2] messages unparsed type=<class 'str'>
+[3] messages unparsed type=<class 'str'>
+[4] messages unparsed type=<class 'str'>
+[5] messages unparsed type=<class 'str'>
+[6] messages unparsed type=<class 'str'>
+[7] messages unparsed type=<class 'str'>
+[8] messages unparsed type=<class 'str'>
+[9] messages unparsed type=<class 'str'>
+
+=== metadata full key tree (row 0) ===
+  meta.category = 'bug-fix'
+  meta.reference_patch.patch = 'diff --git a/IMPLEMENTATION_COVERAGE.md b/IMPLEMENTATION_COVERAGE.md\nindex 1ed94cd6e..6509'
+  meta.reference_patch.num_modified_files = '5'
+  meta.reference_patch.num_modified_lines = '19'
+  meta.model_patch.patch = 'diff --git a/moto/kms/responses.py b/moto/kms/responses.py\nindex b68ec20b0..7f5b9b674 1006'
+  meta.model_patch.num_modified_files = '1'
+  meta.model_patch.num_modified_lines = '0'
+
+=== tools (row 0) ===
+  {"type": "function", "function": {"name": "bash", "description": "runs the given command directly in bash", "parameters": {"type": "object", "properties": {"command": {"type": "string", "description": "The bash command to execute."}}, "required": ["command"]}}}
+  {"type": "function", "function": {"name": "str_replace_editor", "description": "Custom editing tool for viewing, creating and editing files * State is persistent across command calls and discussions with the user * If `path` is a file, `view` displays the result of applying `cat -n`. If `path` is a 
+  {"type": "function", "function": {"name": "submit", "description": "submits the current file", "parameters": {"type": "object", "properties": {}, "required": []}}}
+
+=== message flow (row 0) ===
+--- [1] role=user think=None reasoning=False toolcalls=False
+   <uploaded_files> | /testbed | </uploaded_files> | I've uploaded a Python code repository in the directory /testbed. Consider the following PR description: |  | <pr_description> | KMS get_public_key fails with alias | Hi,  |  | The following test, trying to use `get_public_key` with an alias is failing: |  | ```python
+--- [2] role=assistant think=None reasoning=True toolcalls=True
+   
+   TC: [{"function": {"arguments": "{\"command\": \"view\", \"path\": \"/testbed\"}", "name": "str_replace_editor"}, "id": "chatcmpl-tool-ac238a7a74314b60", "type": "function"}]
+--- [3] role=tool think=None reasoning=False toolcalls=False
+   OBSERVATION: | Here's the files and directories up to 2 levels deep in /testbed, excluding hidden items: | /testbed | /testbed/ISSUE_TEMPLATE.md | /testbed/requirements.txt | /testbed/Dockerfile | /testbed/IMPLEMENTATION_COVERAGE.md | /testbed/update_version_from_git.py | /testbed/Makefile | /testbed/requirements-dev
+--- [4] role=assistant think=None reasoning=True toolcalls=True
+   
+   TC: [{"function": {"arguments": "{\"command\": \"view\", \"path\": \"/testbed/moto/kms\"}", "name": "str_replace_editor"}, "id": "chatcmpl-tool-b6ff26d94396598d", "type": "function"}]
+
+=== last 3 (row 0) ===
+--- role=assistant
+   
+--- role=tool
+   Your command ran successfully and did not produce any output.
+--- role=assistant
+   

@@ -1,0 +1,9 @@
+{
+  "contextFileName": "AGENTS.md",
+  "mcpServers": {
+    "teamctx": {
+      "command": "python",
+      "args": ["tools/teamctx_mcp.py"]
+    }
+  }
+}

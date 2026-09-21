@@ -1,0 +1,22 @@
+rows: 463
+trajectories with reasoning_content: 0 / 463
+labeled: 341  (성공 90 / 실패 251, 성공률 26.4%)
+
+=== 스텝 수 ===
+  steps      성공     94.53  실패    100.06  Cohen d -0.237
+
+=== 전체 궤적 ===
+  dup        성공      9.33  실패     10.68  Cohen d -0.202
+  errs       성공     10.78  실패     10.63  Cohen d +0.017
+  errrate    성공      0.12  실패      0.10  Cohen d +0.151
+  obslen     성공   1464.23  실패   1506.48  Cohen d -0.097
+  rlen       성공      0.00  실패      0.00  Cohen d +0.000
+  ntool      성공      3.99  실패      4.00  Cohen d -0.150
+
+=== 초반 30%% ===
+  dup        성공      1.09  실패      0.79  Cohen d +0.251
+  errs       성공      3.54  실패      3.00  Cohen d +0.191
+  errrate    성공      0.13  실패      0.10  Cohen d +0.269
+  obslen     성공   2067.12  실패   2294.95  Cohen d -0.317
+  rlen       성공      0.00  실패      0.00  Cohen d +0.000
+  ntool      성공      2.93  실패      2.91  Cohen d +0.079

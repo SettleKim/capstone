@@ -1,0 +1,26 @@
+==================================================
+v1.2/minisweagent
+resolved = -1
+metadata type: <class 'dict'>
+   meta.category = 'enhancement'
+   meta.reference_patch.patch = 'diff --git a/README.md b/README.md\nindex 96e9e89..9af1141 100644\n--- a'
+   meta.reference_patch.num_modified_files = '2'
+   meta.reference_patch.num_modified_lines = '13'
+   meta.model_patch.patch = 'diff --git a/distro.py b/distro.py\nindex 6db6146..069c458 100755\n--- a'
+   meta.model_patch.num_modified_files = '1'
+   meta.model_patch.num_modified_lines = '6'
+   messages=41 roles={'system': 1, 'user': 1, 'assistant': 16, 'tool': 23}
+   tools count: 1
+==================================================
+v1.1/sweagent
+resolved = -1
+metadata type: <class 'dict'>
+   meta.category = 'bug-fix'
+   meta.reference_patch.patch = 'diff --git a/mockfirestore/query.py b/mockfirestore/query.py\nindex 354'
+   meta.reference_patch.num_modified_files = '2'
+   meta.reference_patch.num_modified_lines = '13'
+   meta.model_patch.patch = 'diff --git a/mockfirestore/query.py b/mockfirestore/query.py\nindex 354'
+   meta.model_patch.num_modified_files = '1'
+   meta.model_patch.num_modified_lines = '14'
+   messages=119 roles={'system': 1, 'user': 1, 'assistant': 59, 'tool': 58}
+   tools count: 3

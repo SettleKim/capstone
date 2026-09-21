@@ -1,0 +1,25 @@
+표본: 전체 6016건 중 성공+정상종료 2822건
+
+=== 성공 실행의 스텝 수 ===
+  평균 57.4  중앙값 55.0  최소 26  최대 100
+
+=== 스텝이 무엇에 쓰이는가 (성공 실행 평균) ===
+  execute_bash              29.7회/실행    51.8%
+  str_replace_editor        23.4회/실행    40.8%
+    └ editor.view           14.4회/실행     0.0%
+    └ editor.create          5.1회/실행     0.0%
+    └ editor.str_replace     3.9회/실행     0.0%
+  think                      2.6회/실행     4.5%
+  finish                     1.0회/실행     1.7%
+  task_tracker               0.7회/실행     1.2%
+    └ editor.undo_edit       0.0회/실행     0.0%
+
+=== 산출 패치 크기 (성공) ===
+  평균 8543자  중앙값 3188자
+
+=== 이슈 설명 길이 ===
+  평균 5149자  중앙값 4598자
+
+=== 저장소 다양성 ===
+  서로 다른 저장소 1359개 / 6016건
+  상위: tobymao/sqlglot(241), python-pillow/Pillow(135), conan-io/conan(72), iterative/dvc(67), streamlink/streamlink(62), PennyLaneAI/pennylane(53)

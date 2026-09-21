@@ -61,6 +61,30 @@ python tools/teamctx.py read
 | 로그가 계속 비어 있다 | URL 오타로 다른 저장소를 보고 있다 |
 | 남이 잡은 영역인데 충돌이 안 난다 | `TEAMCTX_USER` 가 그 사람과 같다 |
 
+## 자동 확인 (Claude Code 전용)
+
+레포의 `.claude/settings.json` 에 훅 두 개가 들어 있다. 클론만 하면 바로 돈다.
+
+| 훅 | 명령 | 언제 | 무엇을 |
+|---|---|---|---|
+| `SessionStart` | `teamctx.py read` | 세션 시작·재개·`/clear`·압축 후 | 팀 상태 전체 |
+| `UserPromptSubmit` | `teamctx.py watch` | 프롬프트 보낼 때마다 | **달라졌을 때만** |
+
+세션 시작 스냅샷은 세션이 길어지면 낡는다. `watch` 가 그 틈을 메운다. 매 턴
+전체를 다시 띄우면 컨텍스트만 먹으므로, 직전에 보여준 뒤로 클레임이나 로그가
+달라졌을 때만 말한다. **조용하면 그대로라는 뜻이다.**
+
+읽기에 실패하면(네트워크 끊김, 토큰 만료) 화면에 경고가 뜬다. 장애가 이어지는
+동안은 한 번만 뜨고, 복구되면 다시 상태를 띄운다. 어떤 경우에도 프롬프트를
+막지는 않는다 — `UserPromptSubmit` 훅은 종료 코드 2 면 사용자가 쓴 프롬프트를
+지워버리므로, `read` 와 `watch` 는 훅으로 돌 때 그 코드를 쓰지 않는다.
+
+직접 확인하려면 (훅과 같은 모양의 입력을 넣어 준다):
+
+```bash
+echo '{"session_id":"t","hook_event_name":"UserPromptSubmit"}' | python tools/teamctx.py watch
+```
+
 ## 에이전트 도구로 붙이기 (선택)
 
 CLI 로도 충분히 쓸 수 있지만, MCP 로 붙이면 에이전트가 알아서 호출한다.

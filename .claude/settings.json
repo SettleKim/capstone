@@ -9,6 +9,17 @@
           }
         ]
       }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python tools/teamctx.py watch",
+            "timeout": 10
+          }
+        ]
+      }
     ]
   }
 }

@@ -47,7 +47,7 @@ from openhands.tools.terminal import TerminalTool  # noqa: E402
 logging.getLogger("openhands").setLevel(logging.WARNING)
 # 작업 폴더와 대화 저장소(이벤트 전부)를 저장소 밖에 둔다 — 돌릴 때마다 새로 만들어지는 실행 산출물이다.
 # LOCALAPPDATA\Temp 로 고정한다. 이 PC 의 Python 은 기본 임시 폴더가 백신(ESTsoft) 폴더로 잡히는 때가 있다
-# (docs/16_클래스설계서_변환.py 와 같은 이유, 이 스크립트 첫 실행에서도 그쪽에 생겼다)
+# (docs/AWES-클래스설계서_변환.py 와 같은 이유, 이 스크립트 첫 실행에서도 그쪽에 생겼다)
 OUT = os.path.join(os.environ["LOCALAPPDATA"], "Temp", "awes_poc_openhands") \
     if os.environ.get("LOCALAPPDATA") else os.path.join(tempfile.gettempdir(), "awes_poc_openhands")
 

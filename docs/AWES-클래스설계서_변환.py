@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """클래스 설계서 초안(md)을 양식 예시(CBD 가이드 2.1절)와 같은 표 배치의 docx 로 만든다.
 
-사용법:  python docs/16_클래스설계서_변환.py
-입력:    docs/16_클래스설계서_초안.md   (내용의 원본은 이 md 다)
-출력:    docs/16_클래스설계서.docx
+사용법:  python docs/AWES-클래스설계서_변환.py
+입력:    docs/AWES-클래스설계서.md   (내용의 원본은 이 md 다)
+출력:    docs/AWES-클래스설계서.docx
          docs/diagrams/class/*.png       (시퀀스도·클래스도 그림)
 
 내용을 고칠 때는 md 를 고치고 이 스크립트를 다시 돌린다. docx 를 손으로 고치면
@@ -35,8 +35,8 @@ from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SRC = os.path.join(HERE, "16_클래스설계서_초안.md")
-DST = os.path.join(HERE, "16_클래스설계서.docx")
+SRC = os.path.join(HERE, "AWES-클래스설계서.md")
+DST = os.path.join(HERE, "AWES-클래스설계서.docx")
 IMG = os.path.join(HERE, "diagrams", "class")
 EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 

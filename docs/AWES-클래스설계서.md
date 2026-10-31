@@ -17,10 +17,19 @@
 | 3 | 시퀀스도 단위 | **유스케이스별 14장**(양식 그대로) — 조회 030-02·03 도 나눈다 | 각각 메시지가 4~5개라 나누는 품이 거의 없다. 합치면 시퀀스도 ID 칸에 ID 가 두 개 들어가고 양식과 달라진다 |
 | 4 | 사상·특징 정의 | **공통 클래스 하나**(`IntentMapper`·`FeatureExtractor`) | 오프라인(010-03)과 온라인(020-01)이 같은 정의를 써야 한다(`QUR.EVL.001`). 두 벌로 두면 반드시 어긋난다 |
 | 5 | 연동 클래스 | `HarnessAdapter` 인터페이스로 잠정 정의 | OpenHands 연동 PoC(WBS 5.1.1, ~10/23)가 제출보다 늦다. 수신·중단·대체 종료 방식은 아키텍처·인터페이스 설계서에서 확정 |
-| 6 | 언어·타입 표기 | Python 타입 표기 | 학습 파이프라인이 Python(pandas·scikit-learn)이다. 대시보드 언어는 기술 선정(5.1.3) 뒤 |
+| 6 | 언어·타입 표기 | Python 타입 표기 | 학습 파이프라인이 Python(pandas·scikit-learn)이다. 대시보드도 Python — Streamlit 으로 정했다(계획서 IS-01, WBS 5.1.3 기술 선정 2026.10.31). 1.0 까지는 "기술 선정 뒤"였다 |
 | 7 | 의도 범주 목록 | 탐색 · 실행 · 편집 · 사고 · 기타 + **미분류** | 명세서·요구사항은 범주 이름을 정하지 않았다. 사전 검증(`src/compare_dist.py:69`, search·shell·edit·think·other)의 다섯 범주를 따르고, 020-01 대안 가의 미분류(사상표에 없는 도구)를 더했다 |
 | 8 | 미개입 STOP 의 통보 대상 | 운영자(`OperationDashboard.notify`) | 020-02 대안 나는 "판정 결과만 기록·통보"라고만 적었다. 중단 실패 통보(`QUR.INT.001`)가 운영자이고, 권고 전용 모드를 지켜보는 쪽도 운영자다(030-01 대안 가) |
 | 9 | 판정 시점의 위치 | 정책이 아니라 모델의 학습 조건(`PredictionModel.timepoint`) | 임계값 곡선이 시점별 모델에 묶여 있다. 운영자는 비용과 미개입 비율만 정한다(030-01) |
+
+### 1.0 → 1.1 에서 바뀐 것 (10/31 — 확정된 사실과 요구사항 1.2 · 1.3 반영)
+
+> 설계 구조(클래스 · 오퍼레이션 · 관계 · 그림)는 바꾸지 않았다. 1.0 제출 뒤 확정된 사실과 늘어난 요구사항 ID 를 문장에 이었다.
+
+- **IS-01 · IS-03 확정**(WBS 5.1.3, 2026.10.31 임희수 선정 · 팀 확정): 결정 6 의 "대시보드 언어는 기술 선정 뒤"를 Streamlit(Python)으로, `HistoryManager.records` 의 "저장 방식은 아키텍처 · DB 설계"를 SQLite(실행 기록) + JSONL(궤적)으로, `OperationDashboard` 비고를 Streamlit 과 그에 따른 `notify` 방식(저장소 경유, 확정은 아키텍처)으로 바꿨다.
+- **요구사항 1.2 의 SW 요구사항 3건**을 이미 있던 오퍼레이션에 이었다 — SWFR.DAT.004 → `TrajectoryManager.load` · `reload_failed`, SWFR.QUA.003 → `QualityValidator.validate_all`(검증 시점 · 재현성), SWFR.LOG.003 → `HistoryManager.record_*`(기록 시점). SWIR.INT.001 의 종료 사건(종료 상태) 수신은 `HarnessAdapter.subscribe` 에 적었다. 새 오퍼레이션은 필요 없었다.
+- **요구사항 1.3**(SFR.MGT.002 비교 기준 = 현재 정책 비용의 기대 손익)은 이 문서 0.5 재검토 6차 "운영에 올릴 모델은 곡선으로 고른다"의 결정에 요구사항 문구를 맞춘 것이라, `DatasetUpdater.update` 에 근거 ID 만 더했다.
+- 근거 문서는 편집본 기준이다(`docs/AWES-*` — 요구사항 1.3, 유스케이스 1.1, 컴포넌트 설계서 0.3).
 
 ### 0.4 → 0.5 에서 바뀐 것 (10/10 팀원 검토 반영)
 
@@ -970,19 +979,19 @@ classDiagram
 
 | 오퍼레이션 | 가시성 | 파라미터 | 반환 | 설명 |
 |---|---|---|---|---|
-| load | + | source: str | LoadReport | 공개 데이터셋에서 내려받아 공통 스키마로 변환 · 저장한다. 실패 건은 건너뛰고 계속한다(QUR.DAT.001) |
+| load | + | source: str | LoadReport | 공개 데이터셋에서 내려받아 공통 스키마로 변환 · 저장한다. 실패 건은 건너뛰고 계속한다(QUR.DAT.001) — 처리 · 실패 건수와 실패 목록을 보고한다(SWFR.DAT.004, 요구사항 1.2) |
 | mask_secrets | + | raw: dict | dict | 인증정보 · 민감정보를 지운다 — 적재 시점에서 거른다(QUR.SEC.001). 온라인 수신 스텝을 궤적으로 저장할 때도(HistoryManager.record_end) 같은 규칙으로 쓴다 |
 | parse_steps | - | raw: dict | list[Step] | 스텝별 도구 종류 · 입력값 · 실행 결과 · 오류 여부를 추출하고 발생 순번을 붙인다(SFR.DAT.001) |
 | to_common_schema | - | raw: dict, steps: list[Step] | Trajectory | 프레임워크별 실행 로그를 공통 궤적 스키마로 변환한다(SFR.DAT.002). 스텝 한도(공개 데이터셋은 100)도 함께 채운다 |
 | save | - | trajs: Iterable[Trajectory] | | 변환 결과를 묶음 단위로 저장한다 — 묶음마다 부르므로 전량을 모아 두지 않는다. 저장 방식은 아키텍처 설계서에서 정한다 |
 | record_failure | - | trajectory_id: str, reason: str | | 실패 건과 사유를 기록한다 |
-| reload_failed | + | | LoadReport | 실패 건만 다시 적재한다(대안 나) |
+| reload_failed | + | | LoadReport | 실패 건만 다시 적재한다(대안 나) (SWFR.DAT.004) |
 | saved_trajectories | + | | Iterable[Trajectory] | 적재해 둔 궤적을 저장소에서 묶음 단위로 꺼내 주는 반복 가능 객체를 돌려준다 — 전량을 메모리에 올리지 않는다. 반복할 때마다 처음부터 다시 읽으므로 같은 객체를 여러 번 돌 수 있다(판정 기준 도출은 시점마다 다시 돈다). 품질 검증에서 제외된 궤적은 빼고 돌려준다 — 품질 검증(SS_UCD_010-02)은 제외 전에 부르므로 전부 받는다. 품질 검증 · 특징 추출 · 판정 기준 도출이 받는 trajs 의 출처다 |
 
 ### SS_DC_010-02 QualityValidator
 | 오퍼레이션 | 가시성 | 파라미터 | 반환 | 설명 |
 |---|---|---|---|---|
-| validate_all | + | trajs: Iterable[Trajectory] | ValidationReport | 궤적마다 검사해 결함 건을 제외 · 기록하고 결과를 집계한다 |
+| validate_all | + | trajs: Iterable[Trajectory] | ValidationReport | 궤적마다 검사해 결함 건을 제외 · 기록하고 결과를 집계한다. 검증은 적재가 끝난 뒤와 운영 실행이 추가될 때(SS_UCD_010-07) 하고, 같은 입력에는 같은 판정 · 집계가 나와야 한다(SWFR.QUA.003, 요구사항 1.2) |
 | check | - | traj: Trajectory | str \| None | 결함 사유를 돌려준다(없으면 None). 스키마 누락 · 스텝 순서 역전 · 종료 상태 누락(SFR.QUA.001), 운영 데이터는 라벨 미확인(한도가 학습 한도보다 작은 실행 포함, Trajectory.label) · 판정 불가 마감 · 비정상 종료도 본다(SFR.QUA.002) |
 | exclude | - | traj: Trajectory, reason: str | | 학습 · 평가 대상에서 빼고 사유를 남긴다. 삭제하지 않는다 |
 
@@ -1029,7 +1038,7 @@ classDiagram
 
 | 오퍼레이션 | 가시성 | 파라미터 | 반환 | 설명 |
 |---|---|---|---|---|
-| update | + | since: datetime | UpdateReport | since 이후 종료 기록된(RunRecord.ended_at) 운영 실행으로 학습 데이터를 갱신하고 재학습 · 비교 평가를 돌린다. 지금의 운영 모델과 곡선은 DecisionEngine.operating_pair 로 받는다 — 운영 모델은 비교 대상이고, 신규 실행의 특징은 그 모델의 판정 시점 · 관측 구간으로 뽑으며(기존 학습 데이터와 같은 조건이어야 합칠 수 있다), 새 곡선은 운영 곡선과 같은 비용 목록으로 만든다. 비교는 같은 분할에서 한다 — AUC 는 기록하고(ModelEvaluator.compare), 반영 판단은 새 모델과 이전 모델 각자의 곡선(DecisionCriteriaAnalyzer.curve_for, 합친 특징 표)에서 지금 정책의 비용으로 읽은 기대 손익(CurvePoint.expected_gain)으로 한다. 새 모델이 이전 이상이면 그 곡선과 한 쌍으로 반영하고(DecisionEngine.set_model), 낮으면 이전 모델을 유지한다(SFR.MGT.002) |
+| update | + | since: datetime | UpdateReport | since 이후 종료 기록된(RunRecord.ended_at) 운영 실행으로 학습 데이터를 갱신하고 재학습 · 비교 평가를 돌린다. 지금의 운영 모델과 곡선은 DecisionEngine.operating_pair 로 받는다 — 운영 모델은 비교 대상이고, 신규 실행의 특징은 그 모델의 판정 시점 · 관측 구간으로 뽑으며(기존 학습 데이터와 같은 조건이어야 합칠 수 있다), 새 곡선은 운영 곡선과 같은 비용 목록으로 만든다. 비교는 같은 분할에서 한다 — AUC 는 기록하고(ModelEvaluator.compare), 반영 판단은 새 모델과 이전 모델 각자의 곡선(DecisionCriteriaAnalyzer.curve_for, 합친 특징 표)에서 지금 정책의 비용으로 읽은 기대 손익(CurvePoint.expected_gain)으로 한다. 새 모델이 이전 이상이면 그 곡선과 한 쌍으로 반영하고(DecisionEngine.set_model), 낮으면 이전 모델을 유지한다(SFR.MGT.002). 비교 기준은 현재 정책 비용에서의 기대 손익이고 AUC 는 함께 기록한다(SFR.MGT.002 · SWFR.MGT.002, 요구사항 1.3 이 이 결정에 문구를 맞췄다) |
 | select_labeled | - | records: list[RunRecord] | list[RunRecord] | 반복 한도 도달 여부가 확인된 실행만 고른다 — 중단된 실행은 결과가 관측되지 않아 빠진다. 미개입 표본 여부와 비율을 함께 센다(SFR.MGT.001) |
 | merge | - | table: DataFrame | DataFrame | 검증을 통과한 신규 실행을 기존 학습 데이터에 더하고, 갱신된 데이터셋과 구성 내역(신규 건수 · 미개입 표본 비율)을 저장한다 |
 
@@ -1157,7 +1166,7 @@ classDiagram
 ### SS_DC_020-06 HarnessAdapter
 | 오퍼레이션 | 가시성 | 파라미터 | 반환 | 설명 |
 |---|---|---|---|---|
-| subscribe | + | monitor: AgentMonitor | | 실행 시작 · 스텝 · 종료 사건을 감시자에게 전달한다(SIR.INT.001) |
+| subscribe | + | monitor: AgentMonitor | | 실행 시작 · 스텝 · 종료 사건을 감시자에게 전달한다(SIR.INT.001) 종료 사건에는 종료 상태가 담긴다(SWIR.INT.001, 요구사항 1.2) |
 | send_stop | + | session_id: str, reason: str | str | 프레임워크가 정의한 정상 중단 신호를 사유와 함께 보낸다. 결과는 중단됨 · 이미 종료 · 실패 |
 | force_stop | + | session_id: str | bool | 대체 종료 수단. 방식과 작업 공간 부작용은 인터페이스 설계서에서 정한다 |
 ※ 인터페이스다. OpenHands 연동 구현체는 연동 PoC(WBS 5.1.1) 뒤 아키텍처 설계서에서 정한다.
@@ -1165,14 +1174,14 @@ classDiagram
 ### SS_DC_020-07 HistoryManager
 | 속성 | 가시성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|---|
-| records | - | dict[str, RunRecord] | {} | 실행별 이력. 저장 방식은 아키텍처 · DB 설계에서 정한다(계획서 IS-03) |
+| records | - | dict[str, RunRecord] | {} | 실행별 이력. 저장은 SQLite(실행 기록 검색)와 JSONL(긴 궤적)로 정했다(계획서 IS-03, 2026.10.31). 표 구성은 아키텍처 · DB 설계에서 정한다 |
 
 | 오퍼레이션 | 가시성 | 파라미터 | 반환 | 설명 |
 |---|---|---|---|---|
-| record_decision | + | decision: Decision | | 판정 결과와 근거(확률 · 임계값 · 판정 시점 · 기여 특징), 미개입 표본 여부와 비율(Decision.is_holdout · holdout_ratio)을 기록한다(SFR.LOG.001) |
-| record_stop | + | session: MonitorSession, natural_end: bool | | 중단 시각 · 중단 시점 스텝 수와 예상 미사용 스텝(한도 − 중단 시점)으로 절감 효과를 기록한다(SFR.LOG.002). 자연 종료가 먼저면 절감 0으로 적고 중단 여부는 False 로 둔다 — 최종 결과가 관측됐으므로 학습 대상에 포함된다(SS_UCD_020-03 대안 나) |
-| record_stop_failure | + | session: MonitorSession, cause: str | | 중단 실패 상태와 원인(RunRecord.stop_failure_cause)을 기록하고 비정상 종료로 표시한다(마감 사유 '중단 실패') — 학습 대상에서 빠진다 |
-| record_end | + | session: MonitorSession, exit_status: str | | 종료 상태와 마감 사유를 기록하고, 수신 스텝을 공통 스키마 궤적으로 저장한다(초기 구현은 로컬 저장). 세션의 스텝 한도와 작업 대상 저장소도 궤적에 함께 적는다 — 한도가 다른 실행을 재학습에서 가려내고(Trajectory.label), 합친 데이터를 저장소 단위로 나누는(SFR.EVL.001) 근거다. 기록 시각을 ended_at 에 남긴다. 저장 전에 적재와 같은 규칙(TrajectoryManager.mask_secrets)으로 인증정보 · 민감정보를 지운다 — 명령 인자에 토큰 등이 들어올 수 있다(QUR.SEC.001). 실행 종료(AgentMonitor.on_end)와 중단(ExecutionController, 종료 상태 '중단됨') 때 부른다. 같은 세션에 다시 부르면 종료 상태와 궤적만 고친다 — 마감 사유는 바꾸지 않는다 |
+| record_decision | + | decision: Decision | | 판정 결과와 근거(확률 · 임계값 · 판정 시점 · 기여 특징), 미개입 표본 여부와 비율(Decision.is_holdout · holdout_ratio)을 기록한다(SFR.LOG.001) 판정이 난 그 시점에 기록한다(SWFR.LOG.003, 요구사항 1.2) |
+| record_stop | + | session: MonitorSession, natural_end: bool | | 중단 시각 · 중단 시점 스텝 수와 예상 미사용 스텝(한도 − 중단 시점)으로 절감 효과를 기록한다(SFR.LOG.002). 자연 종료가 먼저면 절감 0으로 적고 중단 여부는 False 로 둔다 — 최종 결과가 관측됐으므로 학습 대상에 포함된다(SS_UCD_020-03 대안 나) 중단 처리 시점에 기록한다(SWFR.LOG.003) |
+| record_stop_failure | + | session: MonitorSession, cause: str | | 중단 실패 상태와 원인(RunRecord.stop_failure_cause)을 기록하고 비정상 종료로 표시한다(마감 사유 '중단 실패') — 학습 대상에서 빠진다 중단 처리 시점에 기록한다(SWFR.LOG.003) |
+| record_end | + | session: MonitorSession, exit_status: str | | 종료 상태와 마감 사유를 기록하고, 수신 스텝을 공통 스키마 궤적으로 저장한다(초기 구현은 로컬 저장). 세션의 스텝 한도와 작업 대상 저장소도 궤적에 함께 적는다 — 한도가 다른 실행을 재학습에서 가려내고(Trajectory.label), 합친 데이터를 저장소 단위로 나누는(SFR.EVL.001) 근거다. 기록 시각을 ended_at 에 남긴다. 저장 전에 적재와 같은 규칙(TrajectoryManager.mask_secrets)으로 인증정보 · 민감정보를 지운다 — 명령 인자에 토큰 등이 들어올 수 있다(QUR.SEC.001). 실행 종료(AgentMonitor.on_end)와 중단(ExecutionController, 종료 상태 '중단됨') 때 부른다. 같은 세션에 다시 부르면 종료 상태와 궤적만 고친다 — 마감 사유는 바꾸지 않는다 종료 사건을 받은 시점에, 중단된 실행은 종료 사건이 오지 않을 수 있어 중단 처리 때 기록한다(SWFR.LOG.003) |
 | list_runs | + | filter: dict | list[RunRecord] | 조건에 맞는 실행 목록을 돌려준다 |
 | run_detail | + | run_id: str | RunRecord | 실행 하나의 판정 이력과 근거를 돌려준다 |
 | load_trajectory | + | run_id: str | Trajectory | 운영 중 저장한 궤적을 돌려준다 — 재학습 입력 |
@@ -1234,4 +1243,4 @@ classDiagram
 | show_run | + | run_id: str | RunRecord | 판정 이력과 근거(기여 특징 상위 2~3개)를 보여 준다. 판정이 없으면 마감 사유를 보여 준다 |
 | show_stats | + | eval_data: bool = False | dict[str, float] | 전체 실행 수 · 중단 실행 수 · 절감 스텝. 평가 데이터 대상이면 정상 실행 오중단 수를 더한다(SFR.UI.002) |
 | notify | + | message: str | | 운영자에게 알린다 — 미개입 STOP 판정(SFR.POL.003), 중단 실패(QUR.INT.001) |
-※ 화면 구현 기술은 기술 선정 뒤 정한다(계획서 IS-01). 예측 확률의 표시 형식은 사용자 인터페이스 설계서에서 정한다.
+※ 화면은 Streamlit(Python)으로 구현한다(계획서 IS-01, 2026.10.31 확정). Streamlit 화면은 다른 컴포넌트가 직접 부를 수 없으므로 notify 는 판정 엔진이 이력 저장소에 남긴 알림을 화면이 다시 그려질 때 읽는 방식이 유력하다 — 확정은 아키텍처 설계서. 예측 확률의 표시 형식은 사용자 인터페이스 설계서에서 정한다.

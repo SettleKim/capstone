@@ -1,9 +1,11 @@
-# 컴포넌트 설계서 — 초안 0.1
+# 컴포넌트 설계서 — 초안 0.2
 
 > 10주차 산출물(11/07 마감) 초안. 양식은 CBD 가이드 2.3절(`templates/_CBD_가이드_추출.txt`,
 > `templates/컴포넌트설계서 설명과 예시.hwp` 와 같다).
 > 근거는 클래스 설계서 1.0(`docs/AWES-클래스설계서.md` — 클래스 31개, 시퀀스도 14장의 호출 관계),
-> 프로젝트 계획서 2.3.5 주요 컴포넌트(8개), 유스케이스 명세서의 전제조건·종료조건, 요구사항정의서 1.1 이다.
+> 프로젝트 계획서 2.3.5 주요 컴포넌트(8개), 유스케이스 명세서의 전제조건·종료조건, 요구사항정의서 1.2 이다.
+> 0.2 부터 앞 산출물은 **편집본**(`docs/AWES-유스케이스명세서.docx` · `docs/AWES-사용자인터페이스설계서.docx` · `docs/AWES-요구사항정의서.xlsx`)을 근거로 한다.
+> 0.1 은 유스케이스를 9/19 비교용 초안(html), UI 를 비교용 초안(`_비교초안.md`)으로 읽어 UI 결정 1 · 4 · 6 을 인용했는데, 셋 다 편집본에 없거나 달랐다.
 > `>` 줄은 md 에만 남는 메모다. 구조도는 mermaid 로 그렸고 제출본에서 다시 그린다.
 
 ## 0. 결정 사항
@@ -16,7 +18,7 @@
 | 2 | 묶는 기준(C&V) | **함께 바뀌는 것끼리 묶고, 엔티티는 그것을 만들고 지키는 컴포넌트에 둔다** | 양식 작성 목적의 "공통성과 변경성" 기준. 아래 3~5 가 이 기준을 적용한 자리다 |
 | 3 | Prediction Model 과 Model Analyzer 를 나눔 | Prediction Model = 모델 · 예측 · 임계값 곡선. Model Analyzer = 학습 · 평가 · 기준 도출 · 재학습 | 온라인 판정이 쓰는 것은 `predict` · `threshold_for` 뿐이고 이 둘은 거의 바뀌지 않는다. 학습 · 평가 쪽은 실험 설계가 바뀔 때마다 바뀐다. 합치면 온라인 감시가 오프라인 실험 코드까지 끌고 다닌다. 또 `DatasetUpdater` 가 Decision Engine 을 부르고 Decision Engine 은 모델을 쓰므로, 합치면 두 컴포넌트가 서로 부르게 된다 |
 | 4 | 임계값 곡선의 자리 | `ThresholdCurve` · `CurvePoint` 는 **Prediction Model** | 곡선은 특정 모델의 확률로 만든 것이라 모델과 한 쌍으로 다닌다(클래스 설계서 `set_model`). 만드는 곳(Model Analyzer)에 두면 Decision Engine 과 정책이 곡선을 읽으려고 Model Analyzer 에 기대고, Model Analyzer 도 Decision Engine 을 부르므로 서로 부르게 된다 |
-| 5 | 중단 정책의 자리 | `PolicyManager` · `StopPolicy` 는 **Decision Engine** | 정책(비용 → 임계값, 미개입 비율)은 판정 규칙이라 SFR.POL 요구가 바뀌면 판정과 함께 바뀐다. 화면 기술은 아직 정하지 않았으므로(계획서 IS-01) Operation Dashboard 에 넣으면 화면을 바꿀 때 정책 논리가 따라 흔들린다. 모델 · 곡선 교체(`set_model` → `load_curve`)가 한 컴포넌트 안에서 끝나 쌍이 어긋날 틈이 없다 |
+| 5 | 중단 정책의 자리 | `PolicyManager` · `StopPolicy` 는 **Decision Engine** | 정책(비용 → 임계값, 미개입 비율)은 판정 규칙이라 SFR.POL 요구가 바뀌면 판정과 함께 바뀐다. 화면은 Streamlit 으로 정했는데(계획서 IS-01, WBS 5.1.3 — 2026.10.31 임희수 선정 · 팀 확정), Streamlit 은 사용자 조작마다 화면 스크립트를 처음부터 다시 실행하므로 정책 논리를 화면에 두면 화면 코드와 함께 다시 돌고 함께 흔들린다. (기술 선정 전의 근거는 "화면 기술은 아직 정하지 않았으므로"였다 — 기술이 정해져도 결정은 그대로 성립한다.) 모델 · 곡선 교체(`set_model` → `load_curve`)가 한 컴포넌트 안에서 끝나 쌍이 어긋날 틈이 없다 |
 | 6 | ID 체계 | 컴포넌트 `SS_CO_010` ~ `SS_CO_100`(10 단위), 인터페이스 `SS_IC_<컴포넌트 번호>`, 내부 클래스는 **클래스 설계서 ID 그대로** | 작성 사례 체계(`SS_CO_010` · `SS_IC_030`). 양식 항목 설명이 "내부 클래스 ID 는 설계 클래스 ID 와 일관성을 가져야 한다"고 정했다. 컴포넌트가 서브시스템을 넘나들어(Feature Extractor 는 분석 · 감시 둘 다) 클래스 ID 처럼 서브시스템 번호를 붙일 수 없다 |
 | 7 | 구조도 단위 | **서브시스템(유스케이스 다이어그램)별 3장** — `SS_UCD_010` · `020` · `030` | 양식은 "유스케이스별로 작성"인데, 작성 사례는 한 장에 관련 유스케이스 ID 하나(`SS_UC_010`)를 단다. 유스케이스 14건마다 그리면 한 장에 컴포넌트가 2~6개라 같은 화살표가 되풀이된다. 클래스도는 14장으로 그렸지만 그쪽은 장마다 펼치는 속성 · 오퍼레이션이 달랐다 |
 | 8 | 인터페이스 범위 | 컴포넌트마다 인터페이스 하나. Serviced 는 **다른 컴포넌트나 액터가 부르는 오퍼레이션만**, Required 는 다른 컴포넌트에서 부르는 것 | 컴포넌트 안에서만 부르는 것(`split_by_repo` · `load_curve` · `best_threshold` 등)까지 올리면 인터페이스가 클래스 정의의 복사본이 된다. 다른 컴포넌트가 직접 부르는 엔티티 오퍼레이션(`MonitorSession.close` · `Decision.reason` 등)은 올린다 — 실제로 경계를 넘는 호출이다 |
@@ -30,10 +32,11 @@
 | 날짜 | 버전 | 작성자 | 승인자 | 내용 |
 |---|---|---|---|---|
 | 2026.10.31 | 0.1 | 김세준 | | 초안 |
+| 2026.10.31 | 0.2 | 김세준 | | 1차 검토 반영(서로 부르는 쌍 정정 — DE ↔ EC 추가 · AM ↔ HA 철회, 요구사항 겹침 5건, 계획서 문장 서술), 편집본 기준 재대조(UI 인용 · 유스케이스 020-01 문구), 요구사항정의서 1.2 의 SW 요구사항 배정, 재학습 반영 방식 · 첫 운영 모델 절차를 아키텍처 설계서로 넘김. IS-01 · IS-03 확정(Streamlit, SQLite + JSONL)을 결정 5 근거 · Operation Dashboard 개요 · 1장 비고에 반영 |
 
 | 시스템명 | 서브시스템명 | 단계명 | 작성일자 | 버전 |
 |---|---|---|---|---|
-| AI 코딩 에이전트 실행 궤적 기반 반복 한도 도달 예측 및 조기 중단 시스템 | 궤적 분석(SS_ANL_010) · 실행 감시(SS_MON_020) · 운영 관리(SS_OPS_030) | 설계 | 2026.10.31 | 0.1 |
+| AI 코딩 에이전트 실행 궤적 기반 반복 한도 도달 예측 및 조기 중단 시스템 | 궤적 분석(SS_ANL_010) · 실행 감시(SS_MON_020) · 운영 관리(SS_OPS_030) | 설계 | 2026.10.31 | 0.2 |
 
 ---
 
@@ -73,8 +76,8 @@ flowchart LR
   MA --> DE
   DE --> PM
 ```
-- 분석 담당자가 적재 · 검증(010-01 · 02)은 Trajectory Manager, 특징 추출(010-03)은 Feature Extractor, 학습 · 평가 · 기준 도출 · 재학습(010-04 ~ 07)은 Model Analyzer 로 실행한다. 분석은 명령줄로 실행한다(사용자 인터페이스 설계서 결정 1).
-- 재학습(010-07)만 운영 쪽에 닿는다 — 운영 중 모은 실행을 History Manager 에서 꺼내고, 운영 모델 · 곡선을 Decision Engine 에서 받아 새 모델이 이전 이상이면 바꾼다(`operating_pair` · `set_model` · `current_policy`).
+- 분석 담당자가 적재 · 검증(010-01 · 02)은 Trajectory Manager, 특징 추출(010-03)은 Feature Extractor, 학습 · 평가 · 기준 도출 · 재학습(010-04 ~ 07)은 Model Analyzer 로 실행한다. 분석 담당자용 화면은 없다 — 사용자 인터페이스 설계서는 운영 관리(SS_OPS_030) 화면만 다룬다. 분석 기능을 어떻게 실행하는지는 아키텍처 설계서에서 정한다. (0.1 은 "명령줄로 실행한다(UI 설계서 결정 1)"라고 적었으나 그 결정은 비교용 초안에만 있고 편집본에는 없다.)
+- 재학습(010-07)만 운영 쪽에 닿는다 — 운영 중 모은 실행을 History Manager 에서 꺼내고, 운영 모델 · 곡선을 Decision Engine 에서 받아 새 모델이 이전 이상일 때만 운영 모델 교체 대상이 된다(`operating_pair` · `set_model` · `current_policy`). 자동으로 바꿀지 승인 뒤 바꿀지는 아키텍처 설계서에서 정한다(클래스 설계서 `set_model`).
 
 ### 1.2 실행 감시 (SS_UCD_020)
 
@@ -141,7 +144,7 @@ flowchart LR
 - Agent Monitor ↔ Decision Engine: Agent Monitor 가 `bind` · `decide` 를 부르고, Decision Engine 은 넘겨받은 세션의 속성(`model` · `curve` · `extractor` · `decided`)을 채운다. 감시 세션 → 판정 → 중단을 거쳐 Execution Controller 가 같은 세션을 마감하는(`MonitorSession.close`) 고리도 같은 원인이다.
 - Decision Engine ↔ Operation Dashboard: 화면이 정책을 읽고 쓰는데(`preview` · `apply`), 판정은 미개입 STOP 을 화면에 통보한다(`notify`). Execution Controller 의 중단 실패 통보도 같다.
 
-통보를 이벤트로 바꿀지, 세션을 Agent Monitor 에서만 고치게 할지, 판정 대신 사유만 넘길지는 아키텍처 설계서에서 정한다.
+Streamlit 화면은 다른 컴포넌트가 직접 부를 수 없으므로(화면은 조작이나 새로 고침 때만 다시 그려진다) `notify` 는 "판정 엔진이 알림을 이력 저장소(SQLite)에 기록하고 화면이 다시 그려질 때 읽는" 방식이 유력하다 — 그러면 Decision Engine ↔ Operation Dashboard 쌍은 저장소를 거쳐 끊긴다. 이 방식의 확정과 함께, 통보를 이벤트로 바꿀지, 세션을 Agent Monitor 에서만 고치게 할지, 판정 대신 사유만 넘길지는 아키텍처 설계서에서 정한다.
 
 ※ `HarnessAdapter.subscribe` 를 누가 부르는지는 클래스 설계서에 없다(정의만 있다). 시스템을 띄울 때 감시자와 하네스를 잇는 조립 코드가 부르는 것으로 보고, 부르는 주체는 아키텍처 설계서에서 정한다(`sweep_idle` 과 같은 처리). 0.1 은 "감시자가 자신을 등록한다"고 적어 Agent Monitor ↔ Harness Adapter 를 세 번째 쌍으로 셌으나 근거 없는 추정이었고, Agent Monitor 의 Required 에도 없어 문서 안에서 맞지 않았다(검토 2.1, 2026.10.31). Decision Engine ↔ Execution Controller 는 0.1 이 빠뜨렸던 쌍이다(검토 2.2) — 쌍 수는 그대로 셋이다.
 
@@ -176,7 +179,7 @@ flowchart LR
 |---|---|
 | 컴포넌트 ID | SS_CO_010 |
 | 컴포넌트명 | Trajectory Manager |
-| 컴포넌트 개요 | 공개 데이터셋에서 실행 궤적을 묶음 단위로 내려받아 민감정보를 지우고 공통 스키마로 바꿔 저장한다. 실패 건은 건너뛰고 따로 다시 적재한다. 저장한 궤적을 검증해 결함 건을 사유와 함께 학습 · 평가 대상에서 뺀다(삭제하지 않는다). 궤적(`Trajectory`) · 스텝(`Step`)은 모든 컴포넌트가 주고받는 자료형이다. **구현 요구사항**: SFR.DAT.001 · SFR.DAT.002 · QUR.DAT.001 · SFR.QUA.001 · SFR.QUA.002 · QUR.SEC.001 |
+| 컴포넌트 개요 | 공개 데이터셋에서 실행 궤적을 묶음 단위로 내려받아 민감정보를 지우고 공통 스키마로 바꿔 저장한다. 실패 건은 건너뛰고 따로 다시 적재한다. 저장한 궤적을 검증해 결함 건을 사유와 함께 학습 · 평가 대상에서 뺀다(삭제하지 않는다). 궤적(`Trajectory`) · 스텝(`Step`)은 모든 컴포넌트가 주고받는 자료형이다. **구현 요구사항**: SFR.DAT.001 · SFR.DAT.002 · QUR.DAT.001 · SFR.QUA.001 · SFR.QUA.002 · QUR.SEC.001 — 1.2 에서 더해진 SWFR.DAT.004(공개 데이터셋 적재 · 실패 건 재적재)와 SWFR.QUA.003(검증 시점 · 집계 · 같은 입력에 같은 결과)도 여기서 구현한다 |
 
 **내부 클래스**
 
@@ -270,7 +273,7 @@ flowchart LR
 |---|---|
 | 컴포넌트 ID | SS_CO_040 |
 | 컴포넌트명 | Model Analyzer |
-| 컴포넌트 개요 | 특징 표를 저장소 단위로 나눠(같은 저장소가 학습셋 · 평가셋에 함께 들어가지 않게, 데이터가 늘어도 기존 소속 유지) 모델을 학습하고, 누수 · 특징 일치 검사를 통과하면 AUC 를 잰다. 시점별로 성능 · 절감을 재 판정 시점을 권하고, 평가셋에서 기대 손익이 최대인 비용별 임계값 곡선을 만든다. 운영 데이터로 재학습해 정책 비용에서 기대 손익이 이전 이상일 때만 운영 모델을 바꾼다. 계획서 2.3.5 에 없는 컴포넌트다(결정 1 · 3). **구현 요구사항**: SFR.MOD.002 · SPR.MOD.001 · SFR.EVL.001 · QUR.EVL.001 · SFR.DEC.001 · SFR.DEC.002 · SFR.POL.002 · SFR.MGT.001 · SFR.MGT.002 |
+| 컴포넌트 개요 | 특징 표를 저장소 단위로 나눠(같은 저장소가 학습셋 · 평가셋에 함께 들어가지 않게, 데이터가 늘어도 기존 소속 유지) 모델을 학습하고, 누수 · 특징 일치 검사를 통과하면 AUC 를 잰다. 시점별로 성능 · 절감을 재 판정 시점을 권하고, 평가셋에서 기대 손익이 최대인 비용별 임계값 곡선을 만든다. 운영 데이터로 재학습해 정책 비용에서 기대 손익이 이전 이상인 모델만 운영 모델로 올린다 — 자동으로 올릴지 승인 뒤 올릴지는 아키텍처 설계서에서 정한다. 계획서 2.3.5 에 없는 컴포넌트다(결정 1 · 3). **구현 요구사항**: SFR.MOD.002 · SPR.MOD.001 · SFR.EVL.001 · QUR.EVL.001 · SFR.DEC.001 · SFR.DEC.002 · SFR.POL.002 · SFR.MGT.001 · SFR.MGT.002 |
 
 **내부 클래스**
 
@@ -368,6 +371,8 @@ flowchart LR
 
 ※ `PolicyManager.load_curve` 는 `set_model` 이 안에서 부른다 — 모델과 곡선의 교체가 이 컴포넌트 안에서 함께 끝난다(결정 5).
 
+※ 운영 모델을 처음 올리는 절차는 어느 유스케이스에도 없다. 분석 담당자가 후보마다 `curve_for` 로 곡선을 만들어 고른 뒤 `set_model` 을 부르는 것으로 보고, 부르는 주체와 재학습 결과를 자동으로 반영할지 승인 뒤 반영할지는 아키텍처 설계서에서 정한다(클래스 설계서 `set_model` 과 같음). `on_start` · `bind` 의 사전조건 "운영 모델과 곡선이 설정되어 있다"가 이 절차에 기댄다.
+
 ### SS_CO_070 Execution Controller
 
 | 항목 | 내용 |
@@ -399,7 +404,7 @@ flowchart LR
 |---|---|
 | 컴포넌트 ID | SS_CO_080 |
 | 컴포넌트명 | Harness Adapter |
-| 컴포넌트 개요 | 에이전트 프레임워크의 Hook · Callback · SDK 로 실행 시작 · 스텝 · 종료 사건을 받아 감시자에게 넘기고, 정상 중단 신호와 대체 종료를 보낸다. 다른 컴포넌트는 프레임워크를 직접 보지 않고 이 인터페이스만 본다 — 연동 방식이 바뀌어도 고칠 곳이 구현체 하나이고, 프레임워크를 더할 때 구현체만 더한다. 1차 대상은 OpenHands 다. 계획서 2.3.5 에 없는 컴포넌트다(결정 1). **구현 요구사항**: SIR.INT.001 · SFR.INT.001 · SCR.EXT.001 |
+| 컴포넌트 개요 | 에이전트 프레임워크의 Hook · Callback · SDK 로 실행 시작 · 스텝 · 종료 사건을 받아 감시자에게 넘기고, 정상 중단 신호와 대체 종료를 보낸다. 다른 컴포넌트는 프레임워크를 직접 보지 않고 이 인터페이스만 본다 — 연동 방식이 바뀌어도 고칠 곳이 구현체 하나이고, 프레임워크를 더할 때 구현체만 더한다. 1차 대상은 OpenHands 다. 계획서 2.3.5 에 없는 컴포넌트다(결정 1). **구현 요구사항**: SIR.INT.001 · SFR.INT.001 · SCR.EXT.001 — 1.2 에서 SWIR.INT.001 이 종료 사건(종료 상태 포함) 수신을 명시했다 |
 
 **내부 클래스**
 
@@ -424,7 +429,7 @@ flowchart LR
 |---|---|
 | 컴포넌트 ID | SS_CO_090 |
 | 컴포넌트명 | History Manager |
-| 컴포넌트 개요 | 실행마다 판정 결과와 근거, 중단 여부 · 시각 · 예상 절감 스텝(한도 − 중단 시점, 자연 종료면 0), 중단 실패 원인, 종료 상태 · 마감 사유 · 종료 시각을 기록한다. 종료 때 받은 스텝을 민감정보를 지운 뒤 공통 스키마 궤적(한도 · 저장소 포함)으로 저장해 재학습 입력으로 쓴다. 조회 · 통계와 재학습이 이 기록을 읽는다. **구현 요구사항**: SFR.LOG.001 · SFR.LOG.002 · QUR.SEC.001 |
+| 컴포넌트 개요 | 실행마다 판정 결과와 근거, 중단 여부 · 시각 · 예상 절감 스텝(한도 − 중단 시점, 자연 종료면 0), 중단 실패 원인, 종료 상태 · 마감 사유 · 종료 시각을 기록한다. 종료 때 받은 스텝을 민감정보를 지운 뒤 공통 스키마 궤적(한도 · 저장소 포함)으로 저장해 재학습 입력으로 쓴다. 조회 · 통계와 재학습이 이 기록을 읽는다. **구현 요구사항**: SFR.LOG.001 · SFR.LOG.002 · QUR.SEC.001 — 1.2 의 SWFR.LOG.003(이력 생성 시점)은 `record_decision`(판정) · `record_stop` · `record_stop_failure`(중단) · `record_end`(종료 사건, 중단된 실행은 중단 처리 때) 가 나눠 맡는다 |
 
 **내부 클래스**
 
@@ -454,7 +459,7 @@ flowchart LR
 |---|---|
 | 컴포넌트 ID | SS_CO_100 |
 | 컴포넌트명 | Operation Dashboard |
-| 컴포넌트 개요 | 운영자가 비용을 골라 임계값 · 예상 절감 · 예상 오중단을 미리 보고 미개입 비율과 함께 정책을 적용한다. 실행별 상태 목록과 판정 근거, 전체 · 중단 실행 수와 절감 스텝(추정값)을 보여 준다. 미개입 STOP 과 중단 실패를 알린다. 화면 구성은 사용자 인터페이스 설계서(SS_SC_030-01 ~ 04), 구현 기술은 기술 선정 뒤 정한다(계획서 IS-01). **구현 요구사항**: SFR.UI.001 · SFR.UI.002 · SFR.UI.003 · SFR.POL.003 |
+| 컴포넌트 개요 | 운영자가 비용을 입력해 임계값 · 예상 절감 · 예상 오중단을 미리 보고 미개입 비율과 함께 정책을 적용한다. 실행별 상태 목록과 판정 근거, 전체 · 중단 실행 수와 절감 스텝(추정값)을 보여 준다. 미개입 STOP 과 중단 실패를 알린다. 화면 구성은 사용자 인터페이스 설계서(SS_SC_030-01 ~ 04), 구현 기술은 Streamlit(Python)이다(계획서 IS-01, 2026.10.31 확정 — 별도 웹 프런트엔드 없이 정책 설정 · 목록 · 상세 · 통계를 만든다). 이력은 SQLite(실행 상태 · 판정 결과 검색)와 JSONL(긴 실행 궤적)에 둔다(IS-03 — History Manager 의 저장 방식). **구현 요구사항**: SFR.UI.001 · SFR.UI.002 · SFR.UI.003 · SFR.POL.003 |
 
 **내부 클래스**
 
@@ -476,7 +481,7 @@ flowchart LR
 | | | PolicyManager.preview · apply · current_policy (SS_CO_060) | Required |
 | | | HistoryManager.list_runs · run_detail · stats (SS_CO_090) | Required |
 
-> 요구사항 배정 확인: 위 10개 개요의 구현 요구사항을 합치면 시스템 요구사항 33건이 모두 나온다(QUR.EVL.001 은 020 · 040, SFR.POL.003 은 060 · 100, QUR.SEC.001 은 010 · 090, SFR.INT.001 · QUR.INT.001 은 070 과 각각 080 · 050 에 겹친다 — 5건).
+> 요구사항 배정 확인: 위 10개 개요의 구현 요구사항을 합치면 시스템 요구사항 33건이 모두 나온다(QUR.EVL.001 은 020 · 040, SFR.POL.003 은 060 · 100, QUR.SEC.001 은 010 · 090, SFR.INT.001 · QUR.INT.001 은 070 과 각각 080 · 050 에 겹친다 — 5건). 요구사항정의서 1.2 는 시스템 요구사항을 늘리지 않았다 — SW 요구사항 3건(SWFR.DAT.004 · QUA.003 · LOG.003)이 기존 SFR 아래에 더해졌고 위 개요에 적었다. 1.2 의 "사용자 요구사항" 시트(17건)는 시스템 요구사항의 출처를 잇는 앞단계라 컴포넌트에 직접 배정하지 않는다 — 추적은 사용자 요구사항 → SFR → 컴포넌트로 이어진다.
 
 ---
 
@@ -517,7 +522,7 @@ flowchart LR
 | PredictionModel.predict_proba | 평가셋을 한꺼번에 예측한다 | 학습된 모델이다 | 없음 | 1) X: DataFrame | list[float] |
 | PredictionModel.save | 모델과 학습 조건을 저장한다 | 학습된 모델이다 | 모델과 학습 조건이 저장된다(010-04) | 1) path: str | 없음 |
 | PredictionModel.load | 저장된 모델을 적재한다 | path 에 저장된 모델이 있다 | 없음 | 1) path: str | PredictionModel |
-| ThresholdCurve.threshold_for | 오중단 비용에 대응하는 점을 곡선에서 읽는다. 다시 계산하지 않는다 | 곡선에 그 비용의 점이 있다 — 화면은 곡선의 비용 목록에서 고르게 한다(사용자 인터페이스 설계서 결정 4) | 없음 | 1) cost: float | CurvePoint |
+| ThresholdCurve.threshold_for | 오중단 비용에 대응하는 점을 곡선에서 읽는다. 다시 계산하지 않는다 | 곡선에 그 비용의 점이 있다 — 정책 설정 화면이 입력 비용을 "운영 곡선에서 조회 가능한 비용"으로 검증한다(사용자 인터페이스 설계서 SS_SC_030-01 `inpFalseStopCost`) | 없음 | 1) cost: float | CurvePoint |
 
 ### SS_IC_040 IModelAnalyzer
 
@@ -528,7 +533,7 @@ flowchart LR
 | ModelEvaluator.compare | 같은 분할로 여러 모델을 평가해 모델별 AUC 를 함께 기록한다. 운영에 올릴 모델은 AUC 가 아니라 곡선의 기대 손익으로 고른다 | evaluate 와 같다 | 모델별 AUC 와 측정 조건이 기록된다 | 1) models: list[PredictionModel]<br/>2) dataset: DataFrame<br/>3) trajs: Iterable[Trajectory] | list[EvaluationReport] |
 | DecisionCriteriaAnalyzer.analyze | 시점마다 특징 산출 · 학습 · 평가로 성능 · 절감을 재고, 그 시점 모델의 곡선을 만들어 권장 (시점, 임계값)을 도출한다 | 학습 · 평가 절차가 준비되어 있다(010-06). trajs 는 다시 읽을 수 있는 반복 가능 객체다(saved_trajectories) | 시점별 성능 · 절감 곡선과 비용별 임계값 곡선이 산출 · 저장된다(010-06) | 1) timepoints: list[int]<br/>2) costs: list[float]<br/>3) trajs: Iterable[Trajectory] | ThresholdCurve |
 | DecisionCriteriaAnalyzer.curve_for | 모델 하나의 비용별 임계값 곡선을 평가셋에서 만든다. 첫 운영 모델을 고를 때와 재학습에서 후보마다 쓴다 | dataset 이 model 의 판정 시점 · 관측 구간으로 뽑은 특징 표다 | 없음(곡선을 돌려줄 뿐 운영에 올리지 않는다) | 1) model: PredictionModel<br/>2) dataset: DataFrame<br/>3) costs: list[float] | ThresholdCurve |
-| DatasetUpdater.update | since 이후 종료 기록된 운영 실행 중 라벨이 확인된 것으로 데이터를 갱신하고 재학습한다. 정책 비용에서 새 모델의 기대 손익이 이전 이상이면 곡선과 한 쌍으로 운영에 올린다 | 반복 한도 도달 여부가 확인된 신규 실행이 쌓여 있다(010-07). 운영 모델 · 곡선과 적용 중인 정책이 있다 | 갱신된 데이터셋과 구성 내역(신규 건수 · 미개입 표본 비율)이 기록된다(010-07). 새 모델이 이전 이상이면 운영 모델이 바뀌고, 아니면 이전 모델이 유지되며 사유가 기록된다(SFR.MGT.002). 신규 건이 min_samples 미만이면 재학습하지 않는다 | 1) since: datetime | UpdateReport |
+| DatasetUpdater.update | since 이후 종료 기록된 운영 실행 중 라벨이 확인된 것으로 데이터를 갱신하고 재학습한다. 정책 비용에서 새 모델의 기대 손익이 이전 이상이면 곡선과 한 쌍으로 운영에 올린다 | 반복 한도 도달 여부가 확인된 신규 실행이 쌓여 있다(010-07). 운영 모델 · 곡선과 적용 중인 정책이 있다 | 갱신된 데이터셋과 구성 내역(신규 건수 · 미개입 표본 비율)이 기록된다(010-07). 새 모델이 이전 이상이면 운영 모델 교체(`set_model`) 대상이 되고 — 자동 반영 여부는 아키텍처 설계서에서 정한다 — 아니면 이전 모델이 유지되며 사유가 기록된다(SFR.MGT.002). 신규 건이 min_samples 미만이면 재학습하지 않는다 | 1) since: datetime | UpdateReport |
 
 ### SS_IC_050 IAgentMonitor
 
@@ -563,7 +568,7 @@ flowchart LR
 
 | 오퍼레이션명 | 오퍼레이션 개요 | 사전조건 | 사후조건 | 파라미터 | 반환값 |
 |---|---|---|---|---|---|
-| HarnessAdapter.subscribe | 실행 시작 · 스텝 · 종료 사건을 감시자에게 전달하도록 등록한다 | 대상 프레임워크의 확장 지점에 연결되어 있다(020-01) | 이후 사건이 monitor 의 on_start · on_step · on_end 로 전달된다 | 1) monitor: AgentMonitor | 없음 |
+| HarnessAdapter.subscribe | 실행 시작 · 스텝 · 종료 사건을 감시자에게 전달하도록 등록한다 | 대상 에이전트의 실행 정보를 수신할 수 있도록 연동 지점이 연결되어 있다(020-01) | 이후 사건이 monitor 의 on_start · on_step · on_end 로 전달된다 | 1) monitor: AgentMonitor | 없음 |
 | HarnessAdapter.send_stop | 프레임워크가 정의한 정상 중단 신호를 사유와 함께 보낸다 | 세션 실행이 연결되어 있다 | 결과에 따라 실행이 멈추거나 그대로다 | 1) session_id: str<br/>2) reason: str | str — 중단됨 · 이미 종료 · 실패 |
 | HarnessAdapter.force_stop | 대체 종료 수단. 방식과 작업 공간 부작용은 인터페이스 설계서에서 정한다 | send_stop 이 실패했다 | 성공하면 실행이 종료된다 | 1) session_id: str | bool |
 
@@ -586,9 +591,9 @@ flowchart LR
 | 오퍼레이션명 | 오퍼레이션 개요 | 사전조건 | 사후조건 | 파라미터 | 반환값 |
 |---|---|---|---|---|---|
 | OperationDashboard.open_policy | 정책 설정 화면을 연다 | 없음 | 화면이 표시된다 | 없음 | 없음 |
-| OperationDashboard.preview_policy | 고른 비용의 임계값 · 예상 절감 · 예상 오중단을 보여 준다. 미개입 비율을 0으로 둘 때의 트레이드오프도 보인다 | 운영 곡선이 들어와 있다 | 없음 | 1) cost: float | CurvePoint |
+| OperationDashboard.preview_policy | 입력한 비용의 임계값 · 예상 절감 · 예상 오중단을 보여 준다. 미개입 비율을 0으로 둘 때의 트레이드오프도 보인다 | 운영 곡선이 들어와 있다 | 없음 | 1) cost: float | CurvePoint |
 | OperationDashboard.apply_policy | 운영자가 적용을 고르면 정책을 저장한다 | 운영 곡선이 들어와 있다(030-01) | 임계값과 미개입 비율이 저장되고 이후 판정에 반영된다(030-01) | 1) cost: float<br/>2) holdout_ratio: float | 없음 |
 | OperationDashboard.show_runs | 실행별 상태 · 확률 · 중단 여부 · 종료 상태 · 종료 사유 목록을 보여 준다 | 감시 이력이 기록되어 있다(030-02) | 조회 결과가 화면에 표시된다(030-02) | 1) filter: dict | list[RunRecord] |
 | OperationDashboard.show_run | 판정 이력과 기여 특징 상위 2~3개를 보여 준다. 판정이 없으면 마감 사유를 보여 준다 | run_id 의 기록이 있다 | 조회 결과가 화면에 표시된다 | 1) run_id: str | RunRecord |
 | OperationDashboard.show_stats | 전체 · 중단 실행 수와 절감 스텝. 평가 데이터 대상이면 정상 실행 오중단 수를 더한다 | 감시 이력이 쌓여 있다(030-03) | 운영 통계가 화면에 표시된다(030-03) | 1) eval_data: bool = False | dict[str, float] |
-| OperationDashboard.notify | 운영자에게 알린다 — 미개입 STOP 판정, 중단 실패 | 없음 | 모든 화면 머리 영역에 알림이 표시된다(사용자 인터페이스 설계서 결정 6) | 1) message: str | 없음 |
+| OperationDashboard.notify | 운영자에게 알린다 — 미개입 STOP 판정, 중단 실패 | 없음 | 모든 화면 머리 영역의 알림 영역에 표시된다(사용자 인터페이스 설계서 1.1 `areaNotice`, 유스케이스 020-03 종료조건 "운영자에게 통보") | 1) message: str | 없음 |

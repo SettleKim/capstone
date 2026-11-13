@@ -22,6 +22,45 @@
 | 8 | 미개입 STOP 의 통보 대상 | 운영자(`OperationDashboard.notify`) | 020-02 대안 나는 "판정 결과만 기록·통보"라고만 적었다. 중단 실패 통보(`QUR.INT.001`)가 운영자이고, 권고 전용 모드를 지켜보는 쪽도 운영자다(030-01 대안 가) |
 | 9 | 판정 시점의 위치 | 정책이 아니라 모델의 학습 조건(`PredictionModel.timepoint`) | 임계값 곡선이 시점별 모델에 묶여 있다. 운영자는 비용과 미개입 비율만 정한다(030-01) |
 
+### 1.5 → 1.6 에서 바뀐 것 (11/13 — 교수 피드백: 검증셋과 시험셋을 나눔, 사용자 결정)
+
+> 피드백: "임계값 · 판정 시점 · 후보 모델을 선택하는 데 사용하는 평가셋과 최종 성능 검증용 시험셋을 구분할 필요가 있다. 같은 평가셋으로 임계값을 최적화하고 모델 교체까지 결정하면 해당 자료에 과적합될 수 있다."
+
+- **무엇이 문제였나**: `split_by_repo` 가 학습셋 · 평가셋 둘로만 나눴고, 그 평가셋 하나로 AUC 측정(`evaluate`) · 임계값 최적화(`best_threshold`) · 판정 시점 선택(`analyze`) · 첫 운영 모델 선택 · 재학습 교체 판단(`update`)을 모두 했다. 고른 자료로 성능을 말하므로 화면에 보이는 절감 · 오중단과 보고하는 AUC 가 실제보다 좋게 나온다.
+- **어떻게 고쳤나**: 저장소 단위 3분할(학습셋 · 검증셋 · 시험셋). 고르는 일은 전부 검증셋에서 하고(`evaluate` 기본값 · `compare` · `analyze` · `curve_for` · `best_threshold` · `update` 의 비교), 시험셋은 고른 뒤 두 곳에서만 쓴다 — `evaluate(subset="test")` 의 최종 AUC 와 새 오퍼레이션 `DecisionCriteriaAnalyzer.measure_on_test` 가 다시 재는 운영 곡선의 수치. 곡선이 어느 묶음의 수치인지는 `ThresholdCurve.measured_on` 으로 가린다. 운영자 화면(`PolicyManager.preview`)이 읽는 운영 곡선은 시험셋 수치다. 그림: SD 010-04 · 05 · 06 · 07, 클래스도는 정의를 따라 다시 그려진다.
+- **요구사항과의 관계**: SWFR.EVL.001 의 "학습셋과 평가셋"은 그대로 성립한다 — 평가셋이 검증셋과 시험셋으로 다시 나뉜 것이고 셋 다 저장소 단위다(요구사항정의서 1.5 용어 정리). SWFR.MGT.002 "동일한 분할로 비교"도 그대로다(검증셋).
+- **되돌린 것**: WBS 4.2.3 은 처음에 "학습 · 검증 · 시험"이었는데 10/31(WBS 1.1)에 요구사항 문구(학습셋 · 평가셋)에 맞춰 2분할로 고쳤다. 그때 본 것은 "저장소 단위인가"였고 "고르는 자료와 확인하는 자료가 같은가"는 보지 않았다. 3분할로 되돌리되 저장소 단위는 유지한다(WBS 1.5).
+- **버린 안**: ① `CurvePoint` 에 검증셋 · 시험셋 수치를 둘 다 두기 — 속성이 셋 늘고, 고르지 않은 후보의 시험셋 수치까지 계산돼 그것을 보고 고를 길이 열린다. 그래서 계산 시점을 나눴다(오퍼레이션 하나 · 속성 하나). ② `evaluate` 의 기본을 시험셋으로 — 010-05 는 특징 · 모델을 바꿀 때마다 도는데 그때마다 시험셋을 보면 시험셋이 선택에 쓰인다. ③ 2분할을 두고 임계값만 교차검증으로 — 판정 시점 · 모델 선택 · 교체 판단이 여전히 같은 평가셋에 남는다.
+- **남는 것**: 재학습을 되풀이하면 반영할 때마다 시험셋 수치를 본다. 반영 판단에는 쓰지 않지만(검증셋), 시험셋 수치가 나쁘다고 반영을 물리기 시작하면 같은 문제가 된다 — `update` 설명에 "시험셋 수치는 반영 판단에 쓰지 않는다"를 적었다. 세 묶음의 비율은 정하지 않았다(`EvaluationReport.split` 에 기록하는 조건).
+
+### 1.4 → 1.5 에서 바뀐 것 (11/13 — 완성 문서 8종 정합성 검토, 사용자 결정)
+
+> 클래스 · 속성 · 오퍼레이션 · 그림은 바뀌지 않았다. 설명 칸의 인용과 용어만 고쳤다.
+
+- **인용 정정 2곳**: `ModelTrainer.select_samples` 의 "(SS_UCD_010-04 기본 1~3)" → "기본 2 — 제외 기준은 SS_UCD_010-02 대안 가". 유스케이스 명세서 1.1 이 운영 데이터 제외 3건(라벨 미확인 · 판정 불가 마감 · 비정상 종료)을 010-04 기본 시나리오에서 010-02 대안 가로 되돌려, 010-04 의 기본 1~3 은 이제 "실행 · 검증 통과분 선택 · 기준 모델 학습"이다. `Decision.holdout_ratio` 의 "(SS_UCD_020-04 기본 3)" → "기본 4" — 미개입 표본 여부 · 비율 기록은 기본 4)이고 기본 3)은 절감 효과 계산이다(`RunRecord` ※ 의 "기본 2~4"는 맞았다).
+- **"종료 사유" = 마감 사유**: 요구사항(SWFR.LOG.001 · LOG.003 · UI.001)과 유스케이스 기본 시나리오는 "종료 상태 및 종료 사유", 유스케이스 대안 시나리오와 이 문서는 "마감 사유"(`close_reason`)라고 써서 둘이 같은 것인지가 어디에도 없었다. 같은 것으로 정했다(요구사항정의서 1.4 용어 정리에 정의). `RunRecord.close_reason` 설명에 한 줄, `show_runs` 설명의 "종료 사유"에 "(마감 사유)"를 달았다. 버린 안: 종료 사유를 별도 속성(에이전트 쪽 종료 이유 글)으로 두기 — `RunRecord` 와 화면 표에 칸이 하나 늘고, 그 값을 줄 곳(SDK)이 정해져 있지 않다.
+- **"도구별 카운트" → "의도 범주별 카운트"**(`FeatureState` ※): 요구사항 SWFR.MON.002 문구를 옮겨 적은 것이었는데 속성은 처음부터 `category_counts`(의도 범주별)다. 이름이 다른 도구도 의도가 같으면 한 범주로 세기 때문이다(결정 4 · 7). 요구사항 1.4 · 유스케이스 명세서 1.3 이 문구를 고쳐 따라 고쳤다.
+- `HistoryManager.records` 의 "아키텍처 · DB 설계에서 정한다" → "아키텍처 설계서와 인터페이스 설계서(이력 데이터 설계)". DB 설계서는 이 과정 산출물에 없고, 표 구성은 WBS 5.1.7(인터페이스 및 이력 데이터 설계)의 몫이다. `Trajectory.close_reason` 의 값 목록에 빠져 있던 "실행 종료"를 더했다(`MonitorSession.close_reason` 이 옮겨 적히는 값이라 목록이 같아야 한다).
+
+### 1.3 → 1.4 에서 바뀐 것 (11/06 — 첫 운영 모델 설정을 010-06 으로, 사용자 결정)
+
+> 유스케이스 명세서 1.2 를 따른 것이다. 클래스 · 오퍼레이션은 새로 생기지 않았다 — 이미 있는 `curve_for` · `set_model` · `load_curve` 를 010-06 그림에 그렸다.
+
+- **왜**: 첫 운영 모델을 올리는 절차가 어느 유스케이스에도 없었다(이 문서 `set_model` 비고가 "아키텍처 설계서에서 정한다"로 넘겼다). 아키텍처 설계서 0.1 은 이를 유스케이스 밖 운영 절차로 두었으나, 유스케이스 020-02 의 전제조건 "예측 모델과 판정 시점이 설정되어 있어야 한다"를 만드는 유스케이스가 없고, 분석 담당자가 후보 곡선을 비교해 고르는 판단이 들어가는 업무라 010-06 의 마지막 단계로 넣었다(사용자 결정, 아키텍처 결정 대기 D-10 (다)). 사상표 등록은 설정 파일 편집이라 유스케이스 밖 설정 절차로 남겼다.
+- **SS_SD_010-06**: 끝에 opt [운영할 모델을 고른 경우] — 후보마다 `curve_for` → `set_model` → `load_curve`. 명세서 010-06 대안 나(고르지 않으면 생략)와 맞춰 opt 로 감쌌다. `set_model` 이 False 인 경우(판정 시점 불일치, 명세서 대안 다)는 그리지 않았다 — 반환값 설명에 이미 있다.
+- **SS_DCD_010-06** 에 `DecisionEngine` · `PolicyManager`(이름만), 목록의 두 클래스 관련 유스케이스에 010-06, `set_model` · `load_curve` 설명의 첫 운영 근거를 010-06 으로.
+- 버린 안: 첫 모델 등록을 새 유스케이스로 따로 세우기 — 010-06 이 "권장 조합 기록"에서 끝나므로 그 뒤 한 단계로 붙이는 편이 흐름이 이어지고 문서 변경이 적다.
+
+### 1.2 → 1.3 에서 바뀐 것 (11/06 — 유스케이스 명세서 인용 출처 정정, 사용자 지시)
+
+> 설계 구조와 내용은 바꾸지 않았다. 출처 표기 두 곳만 고쳤다.
+
+- **두 비고가 명세서에 없는 문장을 근거로 들고 있었다.** `DecisionEngine.set_model` 의 "자동 반영 여부는 아키텍처 설계서에서 정한다(SS_UCD_010-07 구현 시 고려 사항)"와 `EvaluationReport` ※ 의 "값과 측정 조건을 반드시 함께 남긴다(SS_UCD_010-05 구현 시 고려 사항)"다. 두 문장은 9/19 비교초안(html)의 구현 시 고려 사항에는 있었지만, 팀이 확정해 실제 제출한 명세서 1.0 docx 에서 이미 빠졌고 편집본 1.1 에도 없다(git 30a7221 의 1.0 docx · 현재 편집본으로 확인). 이 문서는 10/09~10 에 초안 문장을 보고 썼다.
+- `set_model`: 출처 괄호만 지웠다. 아키텍처 설계서로 넘긴다는 결정 자체는 이 문서의 결정이고(0.5 "010-07 모델 교체"), 아키텍처 설계서 0.1 이 답했다(1.7 ③, 결정 대기 D-2).
+- `EvaluationReport` ※: 근거를 실제 이유인 재학습 비교(SWFR.MGT.002 "동일한 분할로 비교")로 바꿨다 — 같은 비고의 둘째 문장이 이미 그 이유였다.
+- 버린 안: 명세서에 두 문장을 되살리기 — 제출본과 더 멀어지고, 분석 문서에 설계 단계로 넘기는 말을 다시 넣게 된다.
+- 아래 0.5 절의 "명세서대로 아키텍처 설계서로 넘겼다", 4차 절의 "명세서 010-05 가 '값과 측정 조건을 반드시 함께 기록'하라는데"는 당시(초안 기준) 판단의 기록이라 그대로 둔다.
+
 ### 1.1 → 1.2 에서 바뀐 것 (11/01 — 컴포넌트 설계서 외부 피드백 반영)
 
 > 설계 구조는 바꾸지 않았다. 컴포넌트 설계서 0.4 와 같은 문장을 `IntentMapper.load` 에 더했다.
@@ -153,13 +192,13 @@
 | SS_DC_010-12 | UpdateReport | 엔티티 | 010-07 |
 | SS_DC_020-01 | AgentMonitor | 제어 | 020-01·02·04 |
 | SS_DC_020-02 | MonitorSession | 엔티티 | 020-01·02·03·04 |
-| SS_DC_020-03 | DecisionEngine | 제어 | 010-07, 020-01·02·03·04 |
+| SS_DC_020-03 | DecisionEngine | 제어 | 010-06·07, 020-01·02·03·04 |
 | SS_DC_020-04 | Decision | 엔티티 | 020-02·03·04 |
 | SS_DC_020-05 | ExecutionController | 제어 | 020-02·03·04 |
 | SS_DC_020-06 | HarnessAdapter | 인터페이스 | 020-01·03 |
 | SS_DC_020-07 | HistoryManager | 제어 | 010-07, 020-01·02·03·04, 030-02·03 |
 | SS_DC_020-08 | RunRecord | 엔티티 | 010-07, 020-04, 030-02 |
-| SS_DC_030-01 | PolicyManager | 제어 | 010-07, 020-02, 030-01·03 |
+| SS_DC_030-01 | PolicyManager | 제어 | 010-06·07, 020-02, 030-01·03 |
 | SS_DC_030-02 | StopPolicy | 엔티티 | 020-02, 030-01·03 |
 | SS_DC_030-03 | OperationDashboard | 경계 | 020-02·03, 030-01·02·03 |
 
@@ -243,7 +282,7 @@ sequenceDiagram
   participant PM as PredictionModel
   A->>MT: train(dataset, model_type)
   MT->>EV: split_by_repo(dataset)
-  EV-->>MT: 학습셋 · 평가셋
+  EV-->>MT: 학습셋 · 검증셋 · 시험셋
   MT->>MT: select_samples(학습셋)
   MT->>PM: fit(X, y)
   MT->>PM: save(path)
@@ -258,7 +297,7 @@ sequenceDiagram
   participant EV as ModelEvaluator
   participant FE as FeatureExtractor
   participant PM as PredictionModel
-  A->>EV: evaluate(model, dataset, trajs)
+  A->>EV: evaluate(model, dataset,<br/>trajs, subset)
   EV->>EV: split_by_repo(dataset)
   EV->>EV: check_leakage(dataset)
   EV->>EV: check_consistency(dataset, trajs, model)
@@ -277,7 +316,7 @@ sequenceDiagram
   deactivate EV
   alt 검사 통과
     EV->>PM: predict_proba(X)
-    PM-->>EV: 평가셋 확률
+    PM-->>EV: subset 묶음(검증셋 · 시험셋) 확률
     EV->>EV: AUC 측정
   else 검사 실패
     EV->>EV: 평가 중단 · 어긋난 항목 기록
@@ -286,7 +325,7 @@ sequenceDiagram
 ```
 
 ### SS_SD_010-06 판정 기준 도출
-주요 액터: 분석 담당자 · 주요 클래스: DecisionCriteriaAnalyzer, FeatureExtractor, ModelTrainer, ModelEvaluator, PredictionModel, ThresholdCurve, CurvePoint, Trajectory
+주요 액터: 분석 담당자 · 주요 클래스: DecisionCriteriaAnalyzer, FeatureExtractor, ModelTrainer, ModelEvaluator, PredictionModel, ThresholdCurve, CurvePoint, Trajectory, DecisionEngine, PolicyManager
 ```mermaid
 sequenceDiagram
   actor A as 분석 담당자
@@ -295,6 +334,8 @@ sequenceDiagram
   participant MT as ModelTrainer
   participant EV as ModelEvaluator
   participant PM as PredictionModel
+  participant DE as DecisionEngine
+  participant PO as PolicyManager
   A->>DA: analyze(timepoints,<br/>costs, trajs)
   loop 시점마다(예: 10스텝 단위)
     DA->>FE: 생성(timepoint, window)
@@ -303,13 +344,13 @@ sequenceDiagram
     DA->>MT: train(dataset)
     MT-->>DA: PredictionModel
     DA->>EV: evaluate(model, dataset, trajs)
-    EV-->>DA: 시점별 AUC
+    EV-->>DA: 시점별 AUC(검증셋)
     DA->>DA: curve_for(model, dataset, costs)
     activate DA
     DA->>EV: split_by_repo(dataset)
-    EV-->>DA: 학습셋 · 평가셋
-    DA->>PM: predict_proba(평가셋 X)
-    PM-->>DA: 평가셋 확률(probs)
+    EV-->>DA: 학습셋 · 검증셋 · 시험셋
+    DA->>PM: predict_proba(검증셋 X)
+    PM-->>DA: 검증셋 확률(probs)
     loop 비용마다
       DA->>DA: best_threshold(probs, labels,<br/>timepoint, cost)
     end
@@ -318,6 +359,18 @@ sequenceDiagram
   DA->>DA: 조합별 기대 손익 비교,<br/>권장 (시점, 임계값)
   DA->>DA: save(curve, path)
   DA-->>A: ThresholdCurve
+  opt 운영할 모델을 고른 경우
+    loop 후보 모델마다
+      A->>DA: curve_for(model,<br/>dataset, costs)
+      DA-->>A: ThresholdCurve(검증셋 수치)
+    end
+    A->>DA: measure_on_test(model,<br/>curve, dataset)
+    DA-->>A: 운영 곡선(시험셋 수치)
+    A->>EV: evaluate(model, dataset,<br/>trajs, subset=test)
+    EV-->>A: 시험셋 AUC(최종 수치)
+    A->>DE: set_model(model, curve)
+    DE->>PO: load_curve(curve)
+  end
 ```
 
 ### SS_SD_010-07 학습 데이터 갱신
@@ -350,14 +403,18 @@ sequenceDiagram
     DU->>DU: merge(table)
     DU->>MT: train(dataset)
     DU->>EV: compare(models, dataset, trajs)
-    EV-->>DU: 모델별 AUC(기록)
+    EV-->>DU: 모델별 검증셋 AUC(기록)
     loop 새 모델 · 이전 모델
       DU->>DA: curve_for(model,<br/>dataset, costs)
       DA-->>DU: ThresholdCurve
     end
     DU->>PO: current_policy()
-    DU->>DU: 정책 비용에서 두 곡선의<br/>기대 손익 비교
+    DU->>DU: 정책 비용에서 두 곡선의<br/>기대 손익 비교(검증셋)
     alt 새 모델이 이전 이상
+      DU->>DA: measure_on_test(model,<br/>curve, dataset)
+      DA-->>DU: 운영 곡선(시험셋 수치)
+      DU->>EV: evaluate(model, dataset,<br/>trajs, subset=test)
+      EV-->>DU: 시험셋 AUC(최종 수치)
       DU->>DE: set_model(model, curve)
       DE->>PO: load_curve(curve)
     else 새 모델이 이전보다 낮음
@@ -675,6 +732,8 @@ classDiagram
   class ModelEvaluator:::ext
   class PredictionModel:::ext
   class Trajectory:::ext
+  class DecisionEngine:::ext
+  class PolicyManager:::ext
   DecisionCriteriaAnalyzer ..> FeatureExtractor
   DecisionCriteriaAnalyzer ..> ModelTrainer
   DecisionCriteriaAnalyzer ..> ModelEvaluator
@@ -682,6 +741,7 @@ classDiagram
   DecisionCriteriaAnalyzer ..> Trajectory
   DecisionCriteriaAnalyzer ..> ThresholdCurve
   ThresholdCurve "1" *-- "*" CurvePoint : points
+  DecisionEngine ..> PolicyManager
 ```
 
 ### SS_DCD_010-07 학습 데이터 갱신
@@ -878,7 +938,7 @@ classDiagram
 | steps | + | list[Step] | [] | 스텝 목록(발생 순서) |
 | exit_status | + | str | | 에이전트 종료 상태 — submit · max_iter · stuck_loop 등 |
 | step_limit | + | int | | 이 실행이 돈 스텝 한도. 공개 데이터셋은 100(데이터셋 전체 공통, 반복 한도 도달 종료 메시지에 적힌 값), 운영 데이터는 감시 세션의 한도(MonitorSession.step_limit)를 record_end 가 옮겨 적는다. 한도 도달 여부는 한도에 따라 뒤집히므로 라벨(label)이 이 값을 본다 |
-| close_reason | + | str \| None | None | 감시 세션 마감 사유(운영 데이터만) — 판정 불가 · 판정 시점 미도달 · 중단 · 중단 실패. 종료 상태와는 다른 축 |
+| close_reason | + | str \| None | None | 감시 세션 마감 사유(운영 데이터만) — 실행 종료 · 판정 불가 · 판정 시점 미도달 · 중단 · 중단 실패(MonitorSession.close_reason 과 같은 값). 종료 상태와는 다른 축 |
 | excluded_reason | + | str \| None | None | 품질 검증 제외 사유. 제외는 삭제가 아니다 |
 
 | 오퍼레이션 | 가시성 | 파라미터 | 반환 | 설명 |
@@ -952,7 +1012,7 @@ classDiagram
 |---|---|---|---|---|
 | fit | + | X: DataFrame, y: Series | | 학습한다 |
 | predict | + | fv: FeatureVector | Prediction | 반복 한도 도달 확률(0~1)과 기여 특징 상위 2~3개를 돌려준다(SFR.MOD.001). 로지스틱 회귀는 계수 × 특징값 항을 기여도로 쓴다 |
-| predict_proba | + | X: DataFrame | list[float] | 평가셋을 한꺼번에 예측한다(SS_UCD_010-05 · 010-06) |
+| predict_proba | + | X: DataFrame | list[float] | 검증셋 · 시험셋을 한꺼번에 예측한다(SS_UCD_010-05 · 010-06) |
 | save | + | path: str | | 모델과 학습 조건을 저장한다 |
 | load | + | path: str | PredictionModel | 저장된 모델을 적재한다 — 온라인 판정과 비교 평가에서 쓴다 |
 ※ 학습 조건(기준 시점 · 관측 구간 · 데이터 버전 · 파라미터)을 모델과 함께 저장한다(SS_UCD_010-04 종료조건, 계획서 8.6). 판정 시점을 정책이 아니라 모델에 두는 이유는 임계값 곡선이 특정 시점의 모델에 묶여 있기 때문이다.
@@ -977,7 +1037,7 @@ classDiagram
 | 오퍼레이션 | 가시성 | 파라미터 | 반환 | 설명 |
 |---|---|---|---|---|
 | unclassified_ratio | + | | float | 미분류 스텝 비율. 한계를 넘으면 세션을 판정 불가로 마감한다(QUR.INT.001) |
-※ 온라인 세션의 누적 상태다. 휴면 중에도 유지한다(SFR.MON.002 — 스텝 수 · 도구별 카운트 · 오류 횟수).
+※ 온라인 세션의 누적 상태다. 휴면 중에도 유지한다(SFR.MON.002 — 스텝 수 · 의도 범주별 카운트 · 오류 횟수).
 
 ### SS_DC_010-01 TrajectoryManager
 | 속성 | 가시성 | 타입 | 기본값 | 설명 |
@@ -1005,24 +1065,25 @@ classDiagram
 ### SS_DC_010-03 ModelTrainer
 | 오퍼레이션 | 가시성 | 파라미터 | 반환 | 설명 |
 |---|---|---|---|---|
-| train | + | dataset: DataFrame, model_type: str = "logistic" | PredictionModel | 평가셋 저장소를 뺀 학습셋(ModelEvaluator.split_by_repo — 평가와 같은 분할)에서 학습 대상을 고른 뒤 모델을 학습하고 학습 조건과 함께 저장한다. 평가한 모델이 그대로 운영 모델이 된다. 비교 모델은 model_type 으로 바꾼다(SFR.MOD.002) |
-| select_samples | - | dataset: DataFrame | DataFrame | 라벨 미확인 · 판정 불가 마감 · 비정상 종료 실행(SS_UCD_010-04 기본 1~3)과 판정 시점 전에 끝나 특징이 없는 실행을 뺀다 |
+| train | + | dataset: DataFrame, model_type: str = "logistic" | PredictionModel | 검증셋 · 시험셋 저장소를 뺀 학습셋(ModelEvaluator.split_by_repo — 평가와 같은 분할)에서 학습 대상을 고른 뒤 모델을 학습하고 학습 조건과 함께 저장한다. 평가한 모델이 그대로 운영 모델이 된다. 비교 모델은 model_type 으로 바꾼다(SFR.MOD.002) |
+| select_samples | - | dataset: DataFrame | DataFrame | 라벨 미확인 · 판정 불가 마감 · 비정상 종료 실행(SS_UCD_010-04 기본 2 — 제외 기준은 품질 검증 SS_UCD_010-02 대안 가)과 판정 시점 전에 끝나 특징이 없는 실행을 뺀다 |
 
 ### SS_DC_010-04 ModelEvaluator
 | 오퍼레이션 | 가시성 | 파라미터 | 반환 | 설명 |
 |---|---|---|---|---|
-| evaluate | + | model: PredictionModel, dataset: DataFrame, trajs: Iterable[Trajectory] | EvaluationReport | 분리 → 누수 검사 → 일치 검사를 통과하면 AUC 를 잰다. 검사에 실패하면 평가를 멈추고 어긋난 항목만 보고한다(대안 가) |
-| compare | + | models: list[PredictionModel], dataset: DataFrame, trajs: Iterable[Trajectory] | list[EvaluationReport] | 같은 분할로 여러 모델을 평가해 모델별 AUC 를 함께 기록한다(SFR.MOD.002, SS_UCD_010-05 대안 나). 운영에 올릴 모델을 고르는 기준은 AUC 가 아니라 각 모델의 곡선에서 읽은 기대 손익이다 — AUC 는 모든 임계값에 걸친 순위 성능이라 운영 비용에서의 절감 · 오중단을 직접 말하지 않는다(DatasetUpdater.update · DecisionEngine.set_model) |
-| split_by_repo | + | dataset: DataFrame | tuple[DataFrame, DataFrame] | 특징 표의 저장소 칸으로, 같은 저장소가 학습셋과 평가셋에 함께 들어가지 않게 나눈다(SFR.EVL.001). 저장소마다 이름의 해시(고정 시드)로 학습 · 평가 소속을 정하므로 같은 데이터면 언제 불러도 같은 분할이 나오고, 데이터가 늘어도 기존 저장소의 소속은 바뀌지 않는다 — 재학습 비교(010-07)에서 이전 모델이 학습 때 본 저장소가 평가셋으로 넘어가 이전 모델 점수가 부풀지 않게 하려는 것이다. 학습(SS_UCD_010-04)과 평가 · 판정 기준 도출 · 재학습 비교(010-05 · 06 · 07)가 이 분할을 같이 쓴다 |
+| evaluate | + | model: PredictionModel, dataset: DataFrame, trajs: Iterable[Trajectory], subset: str = "validation" | EvaluationReport | 분리 → 누수 검사 → 일치 검사를 통과하면 subset 묶음의 AUC 를 잰다. 기본은 검증셋(validation) — 특징 · 모델 · 판정 시점을 바꿔 가며 되풀이해 재는 수치다. 시험셋(test)은 운영에 올릴 모델을 고른 뒤 한 번 재는 최종 수치에만 쓰고, 그 수치를 보고 모델이나 임계값을 다시 고르지 않는다(SS_UCD_010-05 대안 다). 검사에 실패하면 평가를 멈추고 어긋난 항목만 보고한다(대안 가) |
+| compare | + | models: list[PredictionModel], dataset: DataFrame, trajs: Iterable[Trajectory] | list[EvaluationReport] | 같은 분할의 검증셋으로 여러 모델을 평가해 모델별 AUC 를 함께 기록한다(SFR.MOD.002, SS_UCD_010-05 대안 나). 운영에 올릴 모델을 고르는 기준은 AUC 가 아니라 각 모델의 곡선에서 읽은 기대 손익이다 — AUC 는 모든 임계값에 걸친 순위 성능이라 운영 비용에서의 절감 · 오중단을 직접 말하지 않는다(DatasetUpdater.update · DecisionEngine.set_model) |
+| split_by_repo | + | dataset: DataFrame | tuple[DataFrame, DataFrame, DataFrame] | 특징 표의 저장소 칸으로 학습셋 · 검증셋 · 시험셋 셋으로 나눈다. 같은 저장소는 한 묶음에만 들어간다(SFR.EVL.001 — 요구사항의 "평가셋"은 검증셋과 시험셋을 합친 것이다). 검증셋은 고르는 데(임계값 · 판정 시점 · 후보 모델 · 재학습 교체 판단), 시험셋은 고른 뒤의 수치 확인에만 쓴다 — 같은 자료로 고르고 그 자료로 성능을 말하면 수치가 실제보다 좋게 나온다. 저장소마다 이름의 해시(고정 시드)로 세 소속을 정하므로 같은 데이터면 언제 불러도 같은 분할이 나오고, 데이터가 늘어도 기존 저장소의 소속은 바뀌지 않는다 — 재학습 비교(010-07)에서 이전 모델이 학습 때 본 저장소가 검증셋 · 시험셋으로 넘어가 이전 모델 점수가 부풀지 않게 하려는 것이다. 세 묶음의 비율은 EvaluationReport.split 에 기록한다(값은 구현에서 정한다). 학습(SS_UCD_010-04)과 평가 · 판정 기준 도출 · 재학습 비교(010-05 · 06 · 07)가 이 분할을 같이 쓴다 |
 | check_leakage | - | dataset: DataFrame | list[str] | 판정 시점 이후에만 알 수 있는 정보가 입력에 있는지 검사해 걸린 항목을 돌려준다(QUR.EVL.001) |
 | check_consistency | - | dataset: DataFrame, trajs: Iterable[Trajectory], model: PredictionModel | list[str] | 특징 표의 산출 조건(기준 시점 · 관측 구간)이 모델의 학습 조건과 같은지 보고, 그 조건으로 추출기를 새로 만들어 같은 궤적의 배치 특징값과 누적 특징값이 같은지 검사한다(QUR.EVL.001). 추출기를 속성으로 들고 있지 않는다 — 판정 기준 도출(010-06)은 시점마다 다른 모델을 평가한다 |
 
 ### SS_DC_010-05 DecisionCriteriaAnalyzer
 | 오퍼레이션 | 가시성 | 파라미터 | 반환 | 설명 |
 |---|---|---|---|---|
-| analyze | + | timepoints: list[int], costs: list[float], trajs: Iterable[Trajectory] | ThresholdCurve | 시점마다 특징 산출 · 학습 · 평가로 시점별 성능 · 절감을 재고, 그 시점 모델의 곡선을 curve_for 로 만들어 권장 (시점, 임계값)을 도출한다. trajs 를 시점마다 다시 돌므로 다시 읽을 수 있는 반복 가능 객체(TrajectoryManager.saved_trajectories)를 받는다 — 한 번 돌면 끝나는 생성기를 넘기면 두 번째 시점부터 궤적이 비어 조용히 틀린 곡선이 나온다 |
-| curve_for | + | model: PredictionModel, dataset: DataFrame, costs: list[float] | ThresholdCurve | 주어진 모델 하나의 비용별 임계값 곡선을 만든다. 특징 표를 학습과 같은 분할(ModelEvaluator.split_by_repo)로 나눠 평가셋에 그 모델로 확률을 내고(predict_proba), 비용마다 best_threshold 로 임계값을 구한다. 곡선의 판정 시점은 모델의 판정 시점이다. 운영에 올릴 모델을 고를 때 후보마다 이것으로 곡선을 만들어 같은 비용에서 기대 손익을 비교하고, 고른 모델의 곡선을 그대로 운영 곡선으로 쓴다 — 처음 운영과 재학습(SS_UCD_010-07) 모두 같다. 이미 뽑아 둔 특징 표로 되므로 궤적이 필요 없고, 곡선이 그 모델의 확률로 만든 것임이 보장된다 |
-| best_threshold | - | probs: list[float], labels: list[int], timepoint: int, cost: float | CurvePoint | 평가셋의 확률과 라벨로, 절감 예상 스텝과 정상 실행 오중단 비용의 기대 손익이 최대인 임계값을 찾는다(SFR.POL.002). 학습셋으로 구하면 곡선이 실제보다 좋게 나온다 |
+| analyze | + | timepoints: list[int], costs: list[float], trajs: Iterable[Trajectory] | ThresholdCurve | 시점마다 특징 산출 · 학습 · 평가(검증셋)로 시점별 성능 · 절감을 재고, 그 시점 모델의 곡선을 curve_for 로 만들어 권장 (시점, 임계값)을 도출한다. 고르는 일이라 시험셋은 쓰지 않는다. trajs 를 시점마다 다시 돌므로 다시 읽을 수 있는 반복 가능 객체(TrajectoryManager.saved_trajectories)를 받는다 — 한 번 돌면 끝나는 생성기를 넘기면 두 번째 시점부터 궤적이 비어 조용히 틀린 곡선이 나온다 |
+| curve_for | + | model: PredictionModel, dataset: DataFrame, costs: list[float] | ThresholdCurve | 주어진 모델 하나의 비용별 임계값 곡선을 만든다. 특징 표를 학습과 같은 분할(ModelEvaluator.split_by_repo)로 나눠 검증셋에 그 모델로 확률을 내고(predict_proba), 비용마다 best_threshold 로 임계값을 구한다. 점의 수치(절감 · 오중단 · 기대 손익)도 검증셋 값이다(measured_on = validation) — 후보끼리 비교해 고르는 데 쓴다. 곡선의 판정 시점은 모델의 판정 시점이다. 운영에 올릴 모델을 고를 때 후보마다 이것으로 곡선을 만들어 같은 비용에서 기대 손익을 비교하고, 고른 모델의 곡선은 measure_on_test 로 수치를 시험셋에서 다시 잰 뒤 운영 곡선으로 쓴다 — 처음 운영과 재학습(SS_UCD_010-07) 모두 같다. 이미 뽑아 둔 특징 표로 되므로 궤적이 필요 없고, 곡선이 그 모델의 확률로 만든 것임이 보장된다 |
+| best_threshold | - | probs: list[float], labels: list[int], timepoint: int, cost: float | CurvePoint | 검증셋의 확률과 라벨로, 절감 예상 스텝과 정상 실행 오중단 비용의 기대 손익이 최대인 임계값을 찾는다(SFR.POL.002). 학습셋으로 구하면 곡선이 실제보다 좋게 나온다. 이렇게 고른 임계값의 수치는 고른 자료(검증셋)에서도 좋게 나오므로 최종 수치는 시험셋에서 다시 잰다(measure_on_test) |
+| measure_on_test | + | model: PredictionModel, curve: ThresholdCurve, dataset: DataFrame | ThresholdCurve | 고른 모델 · 곡선의 최종 수치를 낸다. 곡선의 임계값은 그대로 두고(검증셋에서 정한 값), 각 임계값을 시험셋에 적용해 절감 · 오중단 · 기대 손익을 다시 계산한 곡선을 돌려준다(measured_on = test). 운영 곡선은 이것이다 — 운영자 화면의 미리보기 수치가 임계값을 고른 자료가 아닌 자료에서 나온 값이 된다. 고르기 전의 후보에는 부르지 않는다 — 시험셋 수치를 보고 고르면 시험셋이 검증셋 노릇을 하게 된다 |
 | save | + | curve: ThresholdCurve, path: str | | 곡선 전체와 도출 근거를 기록한다 |
 ※ SFR.DEC.002(작업 특성별 판정 시점, 도전)는 별도 오퍼레이션을 두지 않는다. 그룹별로 나눈 데이터에 같은 분석을 적용한다. 조건부 시점의 운영 적용은 그룹 간 차이가 확인된 뒤 설계한다(SS_UCD_010-06).
 
@@ -1031,7 +1092,8 @@ classDiagram
 |---|---|---|---|---|
 | timepoint | + | int | | 곡선을 만든 모델의 판정 시점 — analyze 가 만든 곡선은 권장 시점(운영 모델은 이 시점으로 학습한다), curve_for 가 만든 곡선은 넘겨받은 모델의 시점. 모델과 짝인지 확인할 때 이 값을 모델의 판정 시점과 맞춰 본다(DecisionEngine.set_model) |
 | points | + | list[CurvePoint] | [] | 오중단 비용별 임계값 곡선 |
-| timepoint_curve | + | list[tuple[int, float, float]] | [] | 시점별(판정 시점, AUC, 예상 절감 스텝) — 시점 선택의 근거. curve_for 로 만든 곡선은 시점을 탐색하지 않아 비어 있다 |
+| measured_on | + | str | "validation" | 점의 수치(절감 · 오중단 · 기대 손익)를 잰 묶음 — validation(curve_for · analyze 가 만든 선택용 곡선) · test(measure_on_test 가 다시 잰 운영 곡선). 임계값은 어느 쪽이든 검증셋에서 정한 값이다 |
+| timepoint_curve | + | list[tuple[int, float, float]] | [] | 시점별(판정 시점, AUC, 예상 절감 스텝) — 시점 선택의 근거(검증셋 값). curve_for 로 만든 곡선은 시점을 탐색하지 않아 비어 있다 |
 | rationale | + | str | "" | 권장 조합의 도출 근거 |
 
 | 오퍼레이션 | 가시성 | 파라미터 | 반환 | 설명 |
@@ -1045,7 +1107,7 @@ classDiagram
 
 | 오퍼레이션 | 가시성 | 파라미터 | 반환 | 설명 |
 |---|---|---|---|---|
-| update | + | since: datetime | UpdateReport | since 이후 종료 기록된(RunRecord.ended_at) 운영 실행으로 학습 데이터를 갱신하고 재학습 · 비교 평가를 돌린다. 지금의 운영 모델과 곡선은 DecisionEngine.operating_pair 로 받는다 — 운영 모델은 비교 대상이고, 신규 실행의 특징은 그 모델의 판정 시점 · 관측 구간으로 뽑으며(기존 학습 데이터와 같은 조건이어야 합칠 수 있다), 새 곡선은 운영 곡선과 같은 비용 목록으로 만든다. 비교는 같은 분할에서 한다 — AUC 는 기록하고(ModelEvaluator.compare), 반영 판단은 새 모델과 이전 모델 각자의 곡선(DecisionCriteriaAnalyzer.curve_for, 합친 특징 표)에서 지금 정책의 비용으로 읽은 기대 손익(CurvePoint.expected_gain)으로 한다. 새 모델이 이전 이상이면 그 곡선과 한 쌍으로 반영하고(DecisionEngine.set_model), 낮으면 이전 모델을 유지한다(SFR.MGT.002). 비교 기준은 현재 정책 비용에서의 기대 손익이고 AUC 는 함께 기록한다(SFR.MGT.002 · SWFR.MGT.002, 요구사항 1.3 이 이 결정에 문구를 맞췄다) |
+| update | + | since: datetime | UpdateReport | since 이후 종료 기록된(RunRecord.ended_at) 운영 실행으로 학습 데이터를 갱신하고 재학습 · 비교 평가를 돌린다. 지금의 운영 모델과 곡선은 DecisionEngine.operating_pair 로 받는다 — 운영 모델은 비교 대상이고, 신규 실행의 특징은 그 모델의 판정 시점 · 관측 구간으로 뽑으며(기존 학습 데이터와 같은 조건이어야 합칠 수 있다), 새 곡선은 운영 곡선과 같은 비용 목록으로 만든다. 비교는 같은 분할의 검증셋에서 한다 — AUC 는 기록하고(ModelEvaluator.compare), 반영 판단은 새 모델과 이전 모델 각자의 곡선(DecisionCriteriaAnalyzer.curve_for, 합친 특징 표)에서 지금 정책의 비용으로 읽은 기대 손익(CurvePoint.expected_gain)으로 한다. 새 모델이 이전 이상이면 그 곡선의 수치를 시험셋에서 다시 재(measure_on_test) 한 쌍으로 반영하고(DecisionEngine.set_model) 시험셋 AUC 를 최종 수치로 기록한다(evaluate, subset = test). 낮으면 이전 모델을 유지한다(SFR.MGT.002). 시험셋 수치는 반영 판단에 쓰지 않는다. 비교 기준은 현재 정책 비용에서의 기대 손익이고 AUC 는 함께 기록한다(SFR.MGT.002 · SWFR.MGT.002, 요구사항 1.3 이 이 결정에 문구를 맞췄다) |
 | select_labeled | - | records: list[RunRecord] | list[RunRecord] | 반복 한도 도달 여부가 확인된 실행만 고른다 — 중단된 실행은 결과가 관측되지 않아 빠진다. 미개입 표본 여부와 비율을 함께 센다(SFR.MGT.001) |
 | merge | - | table: DataFrame | DataFrame | 검증을 통과한 신규 실행을 기존 학습 데이터에 더하고, 갱신된 데이터셋과 구성 내역(신규 건수 · 미개입 표본 비율)을 저장한다 |
 
@@ -1053,10 +1115,10 @@ classDiagram
 | 속성 | 타입 | 설명 |
 |---|---|---|
 | cost | float | 정상 실행 오중단 비용(또는 상대 비용) |
-| threshold | float | 기대 손익이 최대인 중단 임계값 |
-| saved_steps | float | 예상 절감 스텝(평가 데이터 기준) |
-| false_stops | int | 평가 데이터에서의 정상 실행 오중단 수(SFR.UI.002) |
-| expected_gain | float | 이 임계값에서의 기대 손익 — 절감 예상 스텝과 오중단 비용으로 계산해 best_threshold 가 최대로 만든 값(SFR.POL.002). 같은 비용에서 모델끼리 비교하는 기준이다 |
+| threshold | float | 기대 손익이 최대인 중단 임계값 — 검증셋에서 정한다 |
+| saved_steps | float | 예상 절감 스텝 — 곡선의 measured_on 묶음에서 잰 값(선택용 곡선은 검증셋, 운영 곡선은 시험셋) |
+| false_stops | int | 평가 데이터에서의 정상 실행 오중단 수(SFR.UI.002) — 운영 곡선에서는 시험셋 값 |
+| expected_gain | float | 이 임계값에서의 기대 손익 — 절감 예상 스텝과 오중단 비용으로 계산해 best_threshold 가 검증셋에서 최대로 만든 값(SFR.POL.002). 선택용 곡선에서 같은 비용의 모델끼리 비교하는 기준이다. 운영 곡선에서는 같은 임계값을 시험셋에 적용한 값이다 |
 
 ### SS_DC_010-09 LoadReport
 | 속성 | 타입 | 설명 |
@@ -1080,22 +1142,22 @@ classDiagram
 | window | int \| None | 측정 조건 — 관측 구간 |
 | features | list[str] | 측정 조건 — 특징 정의(이름 · 순서) |
 | data_version | str | 평가한 모델의 학습 데이터 버전 — 모델 종류 · 기준 시점 · 관측 구간과 함께 어느 모델의 수치인지 가린다 |
-| population | dict | 모집단 — 평가셋 건수 · 양성 건수, 판정 시점 전에 끝나 빠진 건수 |
-| auc | float \| None | 평가셋 AUC. 검사에 실패하면 기록하지 않는다(None) |
-| split | dict | 분할 조건 — 저장소 단위, 비율 · 시드 등 |
+| population | dict | 모집단 — 측정한 묶음(검증셋 또는 시험셋)의 건수 · 양성 건수, 판정 시점 전에 끝나 빠진 건수 |
+| auc | float \| None | 측정한 묶음의 AUC. 검사에 실패하면 기록하지 않는다(None) |
+| split | dict | 분할 조건 — 저장소 단위, 세 묶음(학습 · 검증 · 시험)의 비율 · 시드, 측정한 묶음(validation · test) |
 | checks | dict[str, bool] | 누수 검사 · 특징 일치 검사 결과 |
 | failed_items | list[str] | 어긋난 항목 |
 | feature_stats | dict | 학습 데이터의 특징 분포 |
-※ AUC 는 창 크기 · 분할 방식 · 특징 정의 · 모집단에 따라 달라지므로 값과 측정 조건을 반드시 함께 남긴다(SS_UCD_010-05 구현 시 고려 사항). 조건 없이 값만 남으면 재학습 비교(SFR.MGT.002)에서 두 수치가 같은 조건인지 확인할 수 없다.
+※ AUC 는 창 크기 · 분할 방식 · 특징 정의 · 모집단에 따라 달라지므로 값과 측정 조건을 반드시 함께 남긴다. 재학습 비교는 같은 분할에서 해야 하는데(SWFR.MGT.002), 조건 없이 값만 남으면 두 수치가 같은 조건인지 확인할 수 없다. 검증셋 수치(고르는 과정)와 시험셋 수치(최종)도 측정한 묶음을 적어 구분한다.
 
 ### SS_DC_010-12 UpdateReport
 | 속성 | 타입 | 설명 |
 |---|---|---|
 | new_count | int | 추가된 신규 건수 |
 | holdout_ratio | float | 신규 건 중 미개입 표본 비율(SFR.MGT.001) |
-| applied | bool | 새 모델을 운영에 반영했는지 |
-| comparison | list[EvaluationReport] | 새 모델과 이전 모델의 AUC 비교 결과(기록) |
-| gain_comparison | list[CurvePoint] | 새 모델과 이전 모델 각자의 곡선에서 정책 비용으로 읽은 점(임계값 · 절감 · 오중단 · 기대 손익) — 반영 판단의 근거(SFR.MGT.002 "비교 결과를 기록") |
+| applied | bool | 새 모델을 운영에 반영했는지. 반영하면 그 모델의 시험셋 수치가 운영 곡선(measure_on_test)과 시험셋 평가 보고서로 남는다 |
+| comparison | list[EvaluationReport] | 새 모델과 이전 모델의 검증셋 AUC 비교 결과(기록) |
+| gain_comparison | list[CurvePoint] | 새 모델과 이전 모델 각자의 곡선에서 정책 비용으로 읽은 점(임계값 · 절감 · 오중단 · 기대 손익, 검증셋 값) — 반영 판단의 근거(SFR.MGT.002 "비교 결과를 기록") |
 | reason | str | 미반영 · 미수행 사유(데이터 부족, 정책 비용에서 기대 손익 하락) |
 
 ### SS_DC_020-01 AgentMonitor
@@ -1147,7 +1209,7 @@ classDiagram
 | draw_holdout | - | ratio: float | bool | 설정된 미개입 비율에 따라 표본 여부를 무작위로 정한다(SFR.POL.003) |
 | operating_pair | + | | tuple[PredictionModel, ThresholdCurve] | 지금의 운영 모델과 곡선을 돌려준다. 재학습(SS_UCD_010-07)이 여기서 이전 모델(비교 대상), 신규 실행의 특징 추출 조건(모델의 판정 시점 · 관측 구간), 새 곡선의 비용 목록(곡선의 비용들)을 얻는다 |
 | bind | + | session: MonitorSession | | 세션을 열 때 지금의 운영 모델과 곡선을 세션에 묶고, 그 모델의 학습 조건(판정 시점 · 관측 구간)으로 세션의 추출기를 만든다. 이후 운영 모델이 바뀌어도 이 세션은 묶은 쌍으로 끝난다 |
-| set_model | + | model: PredictionModel, curve: ThresholdCurve | bool | 운영 모델과 그 곡선을 한 쌍으로 바꾼다 — 처음 운영을 시작할 때와 재학습(SS_UCD_010-07)에서 새 모델이 이전 이상일 때 부른다. 곡선은 그 모델로 만든 것을 넘긴다 — 처음 운영과 재학습 모두 DecisionCriteriaAnalyzer.curve_for 로 만든다. analyze 가 돌려준 곡선은 analyze 안에서 기본 모델(로지스틱 회귀)로 학습한 모델의 것이라, 비교 끝에 다른 모델을 운영하면 맞지 않는다. 처음 운영할 모델은 후보마다 curve_for 로 곡선을 만들어 비용 범위 전체를 나란히 보고 분석 담당자가 고른다(아직 정책 비용이 없다). 첫 운영 모델을 올리는 절차는 어느 유스케이스에도 없어 아키텍처 설계서에서 정한다. 곡선의 판정 시점(curve.timepoint)이 모델의 판정 시점과 다르면 바꾸지 않고 False 를 돌려준다 — 다른 시점 모델의 확률에 그 곡선의 임계값을 걸면 의미가 없다. 바꾸면 운영자 화면도 새 곡선을 쓰도록 PolicyManager.load_curve 를 부른다. 바뀐 쌍은 이후에 여는 세션부터 쓰고, 진행 중인 세션은 bind 때 받은 쌍으로 끝낸다. 자동으로 반영할지 사람이 승인한 뒤 부를지는 아키텍처 설계서에서 정한다(SS_UCD_010-07 구현 시 고려 사항) |
+| set_model | + | model: PredictionModel, curve: ThresholdCurve | bool | 운영 모델과 그 곡선을 한 쌍으로 바꾼다 — 처음 운영을 시작할 때와 재학습(SS_UCD_010-07)에서 새 모델이 이전 이상일 때 부른다. 곡선은 그 모델로 만든 것을 넘긴다 — 처음 운영과 재학습 모두 DecisionCriteriaAnalyzer.curve_for 로 만들고, 고른 뒤 measure_on_test 로 수치를 시험셋에서 다시 잰 것이다. analyze 가 돌려준 곡선은 analyze 안에서 기본 모델(로지스틱 회귀)로 학습한 모델의 것이라, 비교 끝에 다른 모델을 운영하면 맞지 않는다. 처음 운영할 모델은 후보마다 curve_for 로 곡선을 만들어 비용 범위 전체를 나란히 보고 분석 담당자가 고른다(아직 정책 비용이 없다). 첫 운영은 판정 기준 도출(SS_UCD_010-06)의 마지막 단계에서 분석 담당자가 고른 모델로 부른다. 곡선의 판정 시점(curve.timepoint)이 모델의 판정 시점과 다르면 바꾸지 않고 False 를 돌려준다 — 다른 시점 모델의 확률에 그 곡선의 임계값을 걸면 의미가 없다. 바꾸면 운영자 화면도 새 곡선을 쓰도록 PolicyManager.load_curve 를 부른다. 바뀐 쌍은 이후에 여는 세션부터 쓰고, 진행 중인 세션은 bind 때 받은 쌍으로 끝낸다. 자동으로 반영할지 사람이 승인한 뒤 부를지는 아키텍처 설계서에서 정한다 |
 
 ### SS_DC_020-04 Decision
 | 속성 | 가시성 | 타입 | 기본값 | 설명 |
@@ -1159,7 +1221,7 @@ classDiagram
 | timepoint | + | int | | 판정 시점(스텝 수) |
 | top_contributions | + | list[tuple[str, float]] | [] | 기여 특징 상위 2~3개 — 판정 근거 |
 | is_holdout | + | bool | False | 미개입 표본 여부. STOP 이면서 True 면 중단하지 않고 끝까지 관측한다 |
-| holdout_ratio | + | float | | 판정 당시 정책의 미개입 비율 — 표본 여부와 함께 기록해야 재학습이 편향을 보정할 수 있다(SFR.MGT.001, SS_UCD_020-04 기본 3) |
+| holdout_ratio | + | float | | 판정 당시 정책의 미개입 비율 — 표본 여부와 함께 기록해야 재학습이 편향을 보정할 수 있다(SFR.MGT.001, SS_UCD_020-04 기본 4) |
 
 | 오퍼레이션 | 가시성 | 파라미터 | 반환 | 설명 |
 |---|---|---|---|---|
@@ -1181,7 +1243,7 @@ classDiagram
 ### SS_DC_020-07 HistoryManager
 | 속성 | 가시성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|---|
-| records | - | dict[str, RunRecord] | {} | 실행별 이력. 저장은 SQLite(실행 기록 검색)와 JSONL(긴 궤적)로 정했다(계획서 IS-03, 2026.10.31). 표 구성은 아키텍처 · DB 설계에서 정한다 |
+| records | - | dict[str, RunRecord] | {} | 실행별 이력. 저장은 SQLite(실행 기록 검색)와 JSONL(긴 궤적)로 정했다(계획서 IS-03, 2026.10.31). 표 구성은 아키텍처 설계서와 인터페이스 설계서(이력 데이터 설계)에서 정한다 |
 
 | 오퍼레이션 | 가시성 | 파라미터 | 반환 | 설명 |
 |---|---|---|---|---|
@@ -1209,7 +1271,7 @@ classDiagram
 | saved_steps | + | int | 0 | 절감 스텝 — 중단하지 않았으면 한도까지 갔으리라는 전제의 추정값 |
 | exit_status | + | str \| None | None | 에이전트 종료 상태. 중단한 실행은 '중단됨'으로 먼저 적고, 나중에 종료 사건이 오면 그 값으로 고친다 |
 | ended_at | + | datetime \| None | None | 종료 기록 시각(record_end) — 재학습이 since 이후 실행을 고르는 기준(DatasetUpdater.update) |
-| close_reason | + | str \| None | None | 감시 세션 마감 사유. 중단 실패는 '중단 실패'로 남아 비정상 종료로 읽힌다(label_available) |
+| close_reason | + | str \| None | None | 감시 세션 마감 사유. 중단 실패는 '중단 실패'로 남아 비정상 종료로 읽힌다(label_available). 요구사항 · 유스케이스 명세서의 "종료 사유"가 이 값이다(요구사항정의서 1.4 용어 정리) |
 | stop_failure_cause | + | str \| None | None | 중단 실패 원인(record_stop_failure, QUR.INT.001 "상태와 원인을 기록") |
 | is_holdout | + | bool | False | 미개입 표본 여부 |
 | holdout_ratio | + | float \| None | None | 판정 당시의 미개입 비율(선택 비율) |
@@ -1227,10 +1289,10 @@ classDiagram
 
 | 오퍼레이션 | 가시성 | 파라미터 | 반환 | 설명 |
 |---|---|---|---|---|
-| preview | + | cost: float | CurvePoint | 비용에 대응하는 임계값 · 예상 절감 · 예상 오중단을 곡선에서 읽는다. 임계값을 직접 계산하지 않는다 |
+| preview | + | cost: float | CurvePoint | 비용에 대응하는 임계값 · 예상 절감 · 예상 오중단을 곡선에서 읽는다. 임계값을 직접 계산하지 않는다. 운영 곡선의 수치는 시험셋 값이다(ThresholdCurve.measured_on) |
 | apply | + | cost: float, holdout_ratio: float | | 곡선에서 비용에 대응하는 임계값을 읽어 정책(StopPolicy)을 만들고 저장한다. 이후 판정에 반영한다 |
 | current_policy | + | | StopPolicy | 적용 중인 정책을 돌려준다 — 판정(SS_UCD_020-02)이 읽는다 |
-| load_curve | + | curve: ThresholdCurve | | 판정 기준 도출이 만든 곡선을 넣는다 — 운영 모델과 곡선을 한 쌍으로 바꾸는 DecisionEngine.set_model 이 부른다(처음 운영할 때와 재학습, SS_UCD_010-07). 곡선은 특정 모델의 확률로 만든 것이라 모델과 함께 바뀐다. 적용 중인 정책이 있으면 그 비용으로 새 곡선에서 임계값을 다시 읽어 정책을 고친다 |
+| load_curve | + | curve: ThresholdCurve | | 판정 기준 도출이 만든 곡선을 넣는다 — 운영 모델과 곡선을 한 쌍으로 바꾸는 DecisionEngine.set_model 이 부른다(처음 운영 SS_UCD_010-06, 재학습 SS_UCD_010-07). 곡선은 특정 모델의 확률로 만든 것이라 모델과 함께 바뀐다. 적용 중인 정책이 있으면 그 비용으로 새 곡선에서 임계값을 다시 읽어 정책을 고친다 |
 
 ### SS_DC_030-02 StopPolicy
 | 속성 | 가시성 | 타입 | 기본값 | 설명 |
@@ -1246,7 +1308,7 @@ classDiagram
 | open_policy | + | | | 정책 설정 화면을 연다 |
 | preview_policy | + | cost: float | CurvePoint | 입력한 비용의 임계값 · 예상 절감 · 예상 오중단을 보여 준다. 미개입 비율을 0으로 둘 때의 트레이드오프도 함께 보인다 |
 | apply_policy | + | cost: float, holdout_ratio: float | | 운영자가 적용을 고르면 정책을 저장한다 |
-| show_runs | + | filter: dict | list[RunRecord] | 실행별 상태 · 예측 확률 · 중단 여부 · 종료 상태 · 종료 사유 목록(SFR.UI.001). 상태는 판정 결과 · 중단 여부 · 마감 사유로 보인다 — 실행 기록은 판정이나 종료 때 생기므로 판정 전 실행은 목록에 없다(요구사항이 판정 전 표시를 요구하지 않는다. SS_UCD_020-01 의 "어떤 실행이 감시 중인지"도 판정 이후 · 종료 이후 목록으로 충족한다고 본다) |
+| show_runs | + | filter: dict | list[RunRecord] | 실행별 상태 · 예측 확률 · 중단 여부 · 종료 상태 · 종료 사유(마감 사유) 목록(SFR.UI.001). 상태는 판정 결과 · 중단 여부 · 마감 사유로 보인다 — 실행 기록은 판정이나 종료 때 생기므로 판정 전 실행은 목록에 없다(요구사항이 판정 전 표시를 요구하지 않는다. SS_UCD_020-01 의 "어떤 실행이 감시 중인지"도 판정 이후 · 종료 이후 목록으로 충족한다고 본다) |
 | show_run | + | run_id: str | RunRecord | 판정 이력과 근거(기여 특징 상위 2~3개)를 보여 준다. 판정이 없으면 마감 사유를 보여 준다 |
 | show_stats | + | eval_data: bool = False | dict[str, float] | 전체 실행 수 · 중단 실행 수 · 절감 스텝. 평가 데이터 대상이면 정상 실행 오중단 수를 더한다(SFR.UI.002) |
 | notify | + | message: str | | 운영자에게 알린다 — 미개입 STOP 판정(SFR.POL.003), 중단 실패(QUR.INT.001) |

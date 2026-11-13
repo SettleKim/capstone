@@ -52,6 +52,23 @@ OUT = os.path.join(os.environ["LOCALAPPDATA"], "Temp", "awes_poc_openhands") \
     if os.environ.get("LOCALAPPDATA") else os.path.join(tempfile.gettempdir(), "awes_poc_openhands")
 
 
+# 대본 명령은 셸 문법이 다르다. 1차(10/09)는 Windows PowerShell 백엔드였고, 2차(2026-11-08)는 리눅스(WSL2) bash 백엔드다
+# (아키텍처 설계서 AD-07). 같은 시나리오를 두 셸에서 돌리려고 명령만 바꾼다 — 판정 · 중단 경로는 셸과 상관없다.
+WIN = os.name == "nt"
+
+
+def sh_sleep_echo(ms, text):
+    return ("Start-Sleep -Milliseconds %d; Write-Output '%s'" % (ms, text)) if WIN else ("sleep %.3f; echo '%s'" % (ms / 1000, text))
+
+
+def sh_echo(text):
+    return ("Write-Output '%s'" % text) if WIN else ("echo '%s'" % text)
+
+
+def sh_touch(name):
+    return ("New-Item -ItemType File %s" % name) if WIN else ("touch %s" % name)
+
+
 def fresh(name):
     p = os.path.join(OUT, name)
     shutil.rmtree(p, ignore_errors=True)
@@ -150,7 +167,7 @@ def scenario_send_stop():
     """Q1 + Q2: 30스텝 대본, 10스텝째 판정에서 pause() 로 정상 중단하고 사유를 남긴다."""
     print("\n[A] 정상 중단 — pause() + 사유 기록 (판정 시점 10스텝, 대본 30스텝)")
     ws, store = fresh("ws_a"), fresh("store_a")
-    cmds = ["Start-Sleep -Milliseconds 300; Write-Output 'step %d'" % i for i in range(1, 31)]
+    cmds = [sh_sleep_echo(300, "step %d" % i) for i in range(1, 31)]
     agent = Agent(llm=TestLLM.from_messages(scripted(cmds)), tools=[Tool(name=TerminalTool.name)])
     w = Watch("A", decide_at=10)
     conv = Conversation(agent=agent, workspace=ws, persistence_dir=store, callbacks=[w],
@@ -190,8 +207,8 @@ async def scenario_force_stop():
     """
     print("\n[B] 대체 종료 — 30초 명령 도중 interrupt() (비동기 실행)")
     ws, store = fresh("ws_b"), fresh("store_b")
-    cmds = ["Write-Output 'step 1'", "Write-Output 'step 2'", "Write-Output 'step 3'",
-            "Start-Sleep -Seconds 30; Write-Output 'long done'", "Write-Output 'step 5'"]
+    cmds = [sh_echo("step 1"), sh_echo("step 2"), sh_echo("step 3"),
+            sh_sleep_echo(30000, "long done"), sh_echo("step 5")]
     agent = Agent(llm=TestLLM.from_messages(scripted(cmds)), tools=[Tool(name=TerminalTool.name)])
     w = Watch("B")
     conv = Conversation(agent=agent, workspace=ws, persistence_dir=store, callbacks=[w],
@@ -231,12 +248,77 @@ async def scenario_force_stop():
     return res
 
 
+def scenario_hold():
+    """Q4(2026-11-08 추가): 인터페이스 설계서 0.1 의 대체 종료(force_stop) — 확인 모드로 다음 행동 붙잡기.
+
+    pause() 가 실패했다고 치고, 10스텝째 결과 콜백 안에서 확인 정책을 AlwaysConfirm 으로 바꾼다.
+    볼 것(결정 대기 I-2): ① 콜백 안에서 바꿀 수 있나 ② 다음 행동이 실행 전에 멈추나
+    ③ 거절(reject_pending_actions) 뒤 close() 가 기다리지 않나. 11번째는 일부러 think 로 둔다 —
+    SDK 는 think · finish 한 개짜리 행동을 확인 대상에서 뺀다(agent.py _requires_user_confirmation 규칙 3 · 4).
+    """
+    from openhands.sdk.event import UserRejectObservation
+    from openhands.sdk.security.confirmation_policy import AlwaysConfirm
+
+    print("\n[C] 대체 종료 — 확인 모드로 다음 행동 붙잡기 (판정 10스텝, 11번째 think, 12번째부터 터미널)")
+    ws, store = fresh("ws_c"), fresh("store_c")
+    msgs = [tool_call(i, TerminalTool.name, {"command": sh_echo("step %d" % i)}) for i in range(1, 11)]
+    msgs.append(tool_call(11, "think", {"thought": "다음에 무엇을 할지 생각한다"}))
+    msgs += [tool_call(i, TerminalTool.name, {"command": sh_touch("held_%d.txt" % i)}) for i in range(12, 16)]
+    msgs.append(tool_call(16, "finish", {"message": "done"}))
+    agent = Agent(llm=TestLLM.from_messages(msgs), tools=[Tool(name=TerminalTool.name)])
+    w = Watch("C", decide_at=10)
+    conv = Conversation(agent=agent, workspace=ws, persistence_dir=store, callbacks=[w],
+                        visualizer=None, max_iteration_per_run=100)
+    err = {}
+
+    def hold(_w):
+        try:
+            conv.set_confirmation_policy(AlwaysConfirm())
+        except Exception as e:          # 콜백 안에서 바꿀 수 없으면 여기 남는다
+            err["set_policy"] = repr(e)
+
+    w.on_decide = hold
+    conv.send_message("PoC: 터미널 명령을 차례로 실행한다")
+    conv.run()
+    status_after_run = str(conv.state.execution_status.value)
+    held_files_before = sorted(f for f in os.listdir(ws) if f.startswith("held_"))
+    t_rej = time.perf_counter()
+    conv.reject_pending_actions("AWES 감시자 중단 — 대체 종료(정상 중단 실패)")
+    rej_s = time.perf_counter() - t_rej
+    status_after_reject = str(conv.state.execution_status.value)
+    t_close = time.perf_counter()
+    conv.close()
+    res = {
+        "set_policy_error": err.get("set_policy"),
+        "steps_started": w.steps, "steps_after_decision": w.steps_after_decision,
+        "results_received_for_steps": w.obs_steps,
+        "status_after_run": status_after_run,
+        "workspace_held_files": held_files_before,      # 붙잡은 행동이 실행됐다면 파일이 생긴다
+        "reject_s": round(rej_s, 3), "status_after_reject": status_after_reject,
+        "reject_observation": "UserRejectObservation" in w.kinds,
+        "reason_in_store_files": find_in_store(store, "대체 종료(정상 중단 실패)"),
+        "close_s": round(time.perf_counter() - t_close, 2),
+    }
+    del UserRejectObservation
+    return res
+
+
 if __name__ == "__main__":
+    import sys
     os.makedirs(OUT, exist_ok=True)
+    if sys.argv[1:] == ["C"]:          # 2026-11-08: C 만 따로 돌린다 — A · B 결과는 docs/17 에 이미 있다
+        c = scenario_hold()
+        print("\n결과 C:", json.dumps(c, ensure_ascii=False))
+        json.dump({"C_hold": c}, open(os.path.join(OUT, "result_c.json"), "w", encoding="utf-8"),
+                  ensure_ascii=False, indent=2)
+        print("작업 폴더·대화 저장소·result_c.json:", OUT)
+        sys.exit(0)
     a = scenario_send_stop()
     b = asyncio.run(scenario_force_stop())
+    c = scenario_hold()
     print("\n결과 A:", json.dumps(a, ensure_ascii=False))
     print("결과 B:", json.dumps(b, ensure_ascii=False))
-    json.dump({"A_send_stop": a, "B_force_stop": b}, open(os.path.join(OUT, "result.json"), "w", encoding="utf-8"),
+    print("결과 C:", json.dumps(c, ensure_ascii=False))
+    json.dump({"A_send_stop": a, "B_force_stop": b, "C_hold": c}, open(os.path.join(OUT, "result.json"), "w", encoding="utf-8"),
               ensure_ascii=False, indent=2)
     print("작업 폴더·대화 저장소·result.json:", OUT)

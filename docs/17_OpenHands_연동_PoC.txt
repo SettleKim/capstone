@@ -148,3 +148,92 @@ HarnessAdapter 의 세 오퍼레이션은 SDK 위에서 이렇게 대응한다. 
   result.json 은 %LOCALAPPDATA%\Temp\awes_poc_openhands 에 생긴다.
   10/09 에 쓴 가상환경은 세션 임시 폴더에 있어 지워질 수 있다. 위 명령으로 다시
   만든다.
+
+
+8. 추가 — 확인 모드로 다음 행동 붙잡기 (2026-11-08, 시나리오 C)
+-------------------------------------------------------------------------
+왜: 인터페이스 설계서 0.1 이 대체 종료(force_stop)를 5절의 "interrupt() + 셸 프로세스
+종료" 대신 "확인 모드로 다음 행동을 붙잡아 거절"로 정했다. 우리 중단 시점은 결과 이벤트
+콜백 안이라 도는 명령이 없고, 다음 행동만 막으면 되기 때문이다(인터페이스 3.5 · IFD-06).
+5절의 제안은 그 시점의 기록이라 고치지 않는다.
+
+방법: src/poc_openhands.py C (같은 SDK 1.49.6 · TestLLM · Windows PowerShell 백엔드).
+  1~10 터미널 echo, 11 think, 12~15 터미널 New-Item held_N.txt, 16 finish.
+  10스텝째 결과 콜백 안에서 conv.set_confirmation_policy(AlwaysConfirm()) — pause() 가
+  실패했다고 친다. run() 이 돌아오면 reject_pending_actions(사유) → close().
+
+결과 (3회 같은 결론)
+                                          1회        2회        3회
+  콜백 안 정책 변경 예외                  없음       없음       없음
+  판정 뒤 시작된 스텝                     2          2          2
+  결과를 받은 마지막 스텝                 11(think)  11         11
+  12번째(터미널) 실행 — held_*.txt         없음       없음       없음
+  run() 반환 뒤 상태                      waiting_for_confirmation (세 번 모두)
+  reject_pending_actions                  0.021 s    0.028 s    0.020 s
+  거절 뒤 상태 · 거절 이벤트              idle · UserRejectObservation 있음
+  사유가 대화 저장소 파일에 있음          예         예         예
+  close() 소요                            3.89 s     3.22 s     3.19 s
+
+해석
+  · ① 콜백 안에서 바꿀 수 있다 ② 다음 터미널 행동은 시작 이벤트(ActionEvent)만 나오고
+    실행되지 않는다 ③ 거절 뒤 close() 는 명령을 기다리지 않는다(B 의 27초와 다르다 —
+    3초대는 터미널 세션을 닫는 시간으로 본다).
+  · think · finish 한 개짜리 행동은 확인 대상이 아니다(agent.py
+    _requires_user_confirmation 규칙 3 · 4). 그래서 11번째 think 는 실행됐다. 작업 공간은
+    바꾸지 않지만, 실제 LLM 이면 붙잡힌 뒤에도 think 를 몇 번 더 하며 LLM 을 부를 수 있다.
+  · 붙잡힌 12번째 행동은 ActionEvent 가 오고 거절 때 UserRejectObservation 이 온다 —
+    감시 쪽은 세션을 이미 '중단'으로 마감했으므로 스텝으로 세지 않는다(클래스 on_step).
+
+확인하지 못한 것: 리눅스 bash 백엔드(PoC 2차), 실제 LLM 에서 think 가 몇 번 더 도는지.
+가상환경은 세션 임시 폴더(scratchpad/ohvenv)에 새로 만들었다 — 10/09 것은 이미 없었다.
+
+
+9. PoC 2차 — 리눅스(WSL2) bash 백엔드 (2026-11-08)
+-------------------------------------------------------------------------
+환경: WSL2 Ubuntu 26.04.1(커널 6.18) 안의 Python 3.12.16 가상환경(/root/ohvenv), openhands-sdk ·
+tools 1.49.6, tmux 3.6. 사용자 계정 없이 root 로 돌렸다. 같은 PC(Ryzen 5 5600).
+스크립트는 같은 src/poc_openhands.py — 대본 명령만 셸에 맞춰 바꾼다(WIN 이면 PowerShell, 아니면 bash).
+  wsl -d Ubuntu -u root -- /root/ohvenv/bin/python src/poc_openhands.py
+
+결과 (3회 같은 결론)                      1차(Windows)          2차(리눅스)
+  A  판정 뒤 더 실행된 스텝                0                     0
+     pause() → 정지                        0.010~0.016 s         0.001 s
+     정지 뒤 상태 · 사유 저장              paused · 예           paused · 예
+     이벤트 생성 → 콜백 수신 중앙값       7~8 ms                0.7~0.8 ms
+     300ms 대기 명령 한 스텝               약 0.73 s             약 0.64 s
+  B  interrupt() → 제어 반환               1.55~1.58 s           0.005~0.006 s
+     30초 명령의 결과 이벤트               없음                  없음
+     close() 소요                          27.4 s(명령을 기다림)  0.0 s
+     스크립트 끝난 뒤 남은 sleep 프로세스  —                     0개(pgrep)
+  C  다음 터미널 행동 실행(held 파일)      없음                  없음
+     run() 반환 상태                       waiting_for_confirmation (둘 다)
+     거절 · close()                        0.02 s · 3.2~3.9 s     0.001 s · 0.0 s
+
+해석
+  · A · C 는 셸과 상관없이 같은 동작이다 — 정상 중단(pause)과 확인 모드 붙잡기 모두 리눅스에서
+    그대로 된다. 결정 대기 I-2(대체 종료 방식)는 이것으로 닫는다.
+  · B 는 1차와 다르다. 리눅스(tmux 백엔드)에서는 interrupt() 가 돌던 명령까지 끊었다.
+    1차 3절 Q3 의 "절반"은 PowerShell 백엔드의 성질이었다. 그래도 대체 종료는 확인 모드로 둔다
+    — 우리 중단 시점에는 도는 명령이 없고, 명령을 끊으면 작업 공간에 반쯤 쓴 파일이 남을 수
+    있다(인터페이스 3.5 · IFD-06 의 이유는 그대로다). interrupt 는 쓸 일이 생기면 리눅스에서
+    듣는다는 것만 남긴다.
+
+결정 대기 I-1 확인 (scratchpad/poc_i1.py — 일회성, 저장소에 두지 않음)
+  ③ 결과 글의 오류 표지: 터미널 결과 글 끝에 "[Command finished with exit code N]" 이 붙는다.
+     ls /없는경로 → exit code 2, python SystemExit(3) → 3, echo → 0. 학습 데이터와 같은 규칙
+     (exit code [1-9] · ERROR, src/baseline_nebius.py)이 실패 두 건만 오류로 잡았다.
+  ④ 종료 상태: finish 로 끝나면 상태 finished. 스텝 한도 3 에서 명령 5개면 3스텝 뒤
+     ConversationErrorEvent(code="MaxIterationsReached") · 상태 error. 인터페이스 3.3 표 그대로.
+     ConversationErrorEvent 는 openhands.sdk.event 에서 내보내지 않는다 —
+     openhands.sdk.event.conversation_error 에서 가져온다.
+  · 이벤트 속성: ActionEvent.id · tool_name · tool_call_id, ObservationEvent.tool_name ·
+    tool_call_id · observation(.to_llm_content, 터미널은 .exit_code), Conversation.id(UUID) —
+    인터페이스 2.1 에 적은 이름 그대로다.
+  · SDK 도구 이름: terminal · file_editor(하위 명령 view · create · str_replace · insert ·
+    undo_edit) · task_tracker · think · finish. 학습 데이터는 execute_bash · str_replace_editor ·
+    task_tracker · think · finish — 다른 것은 terminal · file_editor 둘이고, 하위 명령 이름은 같다.
+    사상표 첫 운영 판에 둘을 넣는다(인터페이스 4.6).
+  ※ 새로 알게 된 것: finish 의 결과 콜백 안에서 대화 상태는 아직 running 이다(끝난 뒤 finished).
+    인터페이스 3.4 순서 1("finished 면 이미 종료")은 판정 스텝이 finish 일 때 걸리지 않는다 —
+    그 순간 pause() 를 부르면 "중단됨"으로 판정될 수 있다. 판정 스텝이 finish 면 "이미 종료"로
+    보는 규칙을 더해야 한다(인터페이스 3.4 · 통합시험 SS_IT_TC_030-03 — 고칠지 사람 결정).

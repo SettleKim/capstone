@@ -1,0 +1,38 @@
+공개 궤적(nebius_openhands.parquet, 67,074건) 인증정보 형태 문자열 전수 검색 — 2026-11-14
+목적: 인터페이스 설계서 4.3 검토 의견 ④("원본에 인증정보가 있으면 로컬에 남는다")에 답하려고, 원본에 그런 값이 있는지 봤다.
+
+검색 범위: trajectory 의 모든 메시지 content, tool_calls 의 arguments, model_patch.
+검색 방법: 정규식(형태만 본다 — 실제로 유효한 키인지는 모른다).
+  aws_akid    \b(?:AKIA|ASIA)[0-9A-Z]{16}\b
+  github_tok  \bgh[pousr]_[A-Za-z0-9]{36,}\b
+  openai_sk   \bsk-(?:proj-)?[A-Za-z0-9_-]{20,}\b
+  anthropic   \bsk-ant-[A-Za-z0-9_-]{20,}
+  slack       \bxox[abpr]-[A-Za-z0-9-]{10,}
+  google_api  \bAIza[0-9A-Za-z_-]{35}\b
+  private_key -----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----
+  jwt         \beyJ…\.eyJ…\.… (세 조각 각 10자 이상)
+  email       일반 이메일 형식
+
+결과 (건수 · 궤적 수 · 나온 자리)
+  aws_akid     308   47   tool 176 · args 125 · patch 5 · assistant 2
+  github_tok     4    1   args 1 · tool 3
+  openai_sk      0    0
+  anthropic      0    0
+  slack          6    3   args 5 · tool 1
+  google_api     0    0
+  private_key   95   62   tool 45 · args 9 · patch 40 · assistant 1
+  jwt           44   25   patch 13 · tool 30 · args 1
+  email     338,795 67,074 system 134,148 · tool 125,680 · args 62,654 · patch 11,854 · assistant 2,555 · user 1,904
+
+원문을 열어 본 예시(종류별 앞에서 최대 6건)는 모두 가짜 값이다:
+  - AWS: AWS 문서의 예시 키(…EXAMPLE / …EXAMPLEKEY). 비밀정보 유출 검사 시험(test_leak_secrets 등)의 입력
+  - GitHub: "ghp_" + "A"*40 같은 시험용 값, 명령줄 마스킹 시험의 반복 문자 토큰
+  - Slack: Spidermon 설정 예시의 xoxb-… 값
+  - 개인키 머리말: 시험 고정 파일(privkey_Test.pem), 시크릿 탐지 시험 입력
+  - JWT: 시험 코드의 "John Doe" 토큰, 일부러 만든 잘못된 토큰
+  - 이메일: 모든 궤적의 시스템 프롬프트에 든 openhands 커밋 주소, 공개 저장소 pyproject 의 작성자 주소
+과제가 대부분 저장소의 시험 코드를 다뤄서 이런 값이 많다(비밀정보 마스킹 시험은 가짜 키를 일부러 넣는다).
+
+보지 않은 것: 예시 밖의 건(AWS 308건이 모두 같은 예시 키인지 세지 않음). 따라서 "실제 키가 없다"가 아니라
+"확인한 예시는 모두 가짜이고, 있더라도 이미 공개된 값"까지만 말할 수 있다.
+소요: 단일 프로세스로 약 40분(1,000건에 35초).

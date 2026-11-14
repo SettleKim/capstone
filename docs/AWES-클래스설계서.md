@@ -22,6 +22,16 @@
 | 8 | 미개입 STOP 의 통보 대상 | 운영자(`OperationDashboard.notify`) | 020-02 대안 나는 "판정 결과만 기록·통보"라고만 적었다. 중단 실패 통보(`QUR.INT.001`)가 운영자이고, 권고 전용 모드를 지켜보는 쪽도 운영자다(030-01 대안 가) |
 | 9 | 판정 시점의 위치 | 정책이 아니라 모델의 학습 조건(`PredictionModel.timepoint`) | 임계값 곡선이 시점별 모델에 묶여 있다. 운영자는 비용과 미개입 비율만 정한다(030-01) |
 
+### 1.6 → 1.7 에서 바뀐 것 (11/15 — 인터페이스 설계서 1.0 외부 검토 ② · ③, 사용자 결정)
+
+> 검토 ②: "확인 정책 변경 성공과 실제 실행 종료 완료는 서로 다르다. 클래스 설계서는 중단 성공 시 즉시 record_end 를 호출해, 실제 종료 전에 중단 성공으로 기록할 수 있다." 검토 ③: "run_record 에 판정에 쓴 모델 버전이 없어, 모델이 교체되면 과거 실행이 어느 모델로 판정됐는지 알기 어렵다."
+
+- **② 무엇이 문제였나**: 대체 종료(`force_stop`)는 확인 정책을 바꿔 *다음* 행동을 붙잡는 방식이다(인터페이스 설계서 3.5). `True` 는 그 설정이 걸렸다는 뜻일 뿐 실행이 멈춘 것이 아닌데, `ExecutionController.stop` 은 `True` 를 받자마자 `record_stop(natural_end=False)` · `close(중단)` · `record_end(중단됨)` 을 했다. 설정 뒤에도 think · finish 는 확인 대상이 아니라 그대로 돈다 — 붙잡기 전에 에이전트가 finish 로 스스로 끝나면 실제로는 자연 종료(020-03 대안 나, 절감 0)인데 기록은 중단 · 절감 n 스텝으로 남는다.
+- **② 어떻게 고쳤나**: 세 상태를 나눴다. ⓐ 설정만 걸림 — `force_stop` 이 `True` 면 `ExecutionController` 는 `MonitorSession.stop_pending` 만 `True` 로 두고 아무것도 기록 · 마감하지 않는다. ⓑ 붙잡아 거절 · 닫음 — 어댑터가 종료 사건을 종료 상태 '중단됨'으로 넘긴다. ⓒ 붙잡기 전에 스스로 끝남 — 어댑터가 그 종료 상태(submit 등)로 넘긴다. ⓑ · ⓒ 는 `AgentMonitor.on_end` 가 가른다: '중단됨'이면 `record_stop(natural_end=False)` · `close(중단)`, 아니면 `record_stop(natural_end=True)` · `close(실행 종료)`, 둘 다 이어서 `record_end`. 정상 중단(pause)은 그대로 둔다 — pause 로 멈춘 실행은 종료 사건이 오지 않아(docs/17 PoC) 기다릴 수 없고, pause 는 그 자리에서 상태가 paused 로 확인된다(인터페이스 3.4). 대체 종료는 대화를 닫으므로 실행 루프가 돌아와 종료 사건을 넘길 수 있다 — 기다릴 수 있는 쪽만 기다린다. 그림: SD 020-01 · 020-03 · 020-04.
+- **② 버린 안**: ① `force_stop` 이 대화가 닫힐 때까지 기다렸다 돌려주기 — 판정 콜백 안에서 부르므로 기다리는 동안 에이전트도 멈추고, 콜백이 돌아가야 다음 행동이 확인 대기로 들어가 교착이 된다. ② 지금처럼 먼저 기록하고 종료 사건에서 고치기 — `record_end` 를 다시 부르면 종료 상태 · 궤적만 고치고 마감 사유 · 절감은 안 바뀌어(한 번 적으면 바꾸지 않는다), 고치려면 덮어쓰기 규칙을 새로 만들어야 하고 그 사이 화면에 틀린 절감이 보인다. ③ 마감 사유에 '대체 종료 대기' 값을 더하기 — 화면 필터 · 표시 이름 · 재학습 제외 규칙이 모두 이 값을 알아야 한다. 세션 안의 표시(bool) 하나로 충분하다.
+- **③ 어떻게 고쳤나**: `PredictionModel.version`(판 이름 — 인터페이스 설계서 4.5 의 판 디렉터리 이름) → `Decision.model_version` → `RunRecord.model_version`. `record_decision` 이 적는다. 판정 없이 끝난 실행은 비운다(확률 · 판정 시점과 같다). 사상표 판은 따로 두지 않는다 — 판 디렉터리가 학습에 쓴 사상표 사본을 담고 만든 뒤 고치지 않으므로(인터페이스 4.5), 모델 판 이름이 사상표까지 가리킨다.
+- **① 함께 고친 것**: `TrajectoryManager.parse_steps` 의 "실행 결과" → "실행 결과 길이"(요구사항정의서 1.6 SWFR.DAT.001 — 실행 결과는 원문이 아니라 길이 · 오류 여부만 저장한다. `Step.obs_len` 은 처음부터 길이였다).
+
 ### 1.5 → 1.6 에서 바뀐 것 (11/13 — 교수 피드백: 검증셋과 시험셋을 나눔, 사용자 결정)
 
 > 피드백: "임계값 · 판정 시점 · 후보 모델을 선택하는 데 사용하는 평가셋과 최종 성능 검증용 시험셋을 구분할 필요가 있다. 같은 평가셋으로 임계값을 최적화하고 모델 교체까지 결정하면 해당 자료에 과적합될 수 있다."
@@ -458,7 +468,15 @@ sequenceDiagram
   end
   AG->>HA: 실행 종료
   HA->>MO: on_end(session_id,<br/>exit_status)
-  opt 아직 마감되지 않음
+  alt 대체 종료 대기(stop_pending)
+    alt exit_status = 중단됨
+      MO->>HM: record_stop(session,<br/>natural_end=False)
+      MO->>SE: close(중단)
+    else 붙잡기 전에 스스로 끝남
+      MO->>HM: record_stop(session,<br/>natural_end=True)
+      MO->>SE: close(실행 종료)
+    end
+  else 아직 마감되지 않음
     MO->>SE: close(reason)
   end
   MO->>HM: record_end(session,<br/>exit_status)
@@ -522,10 +540,9 @@ sequenceDiagram
   else 신호 전달 실패
     EC->>HA: force_stop(<br/>session_id)
     HA-->>EC: 성공 여부
-    alt 대체 종료 성공
-      EC->>HM: record_stop(session,<br/>natural_end=False)
-      EC->>SE: close(중단)
-      EC->>HM: record_end(session, 중단됨)
+    alt 차단 설정 성공
+      EC->>SE: stop_pending = True
+      Note over EC,SE: 기록 · 마감은 종료 사건 때<br/>(AgentMonitor.on_end, SD 020-01)
     else 종료 불가
       EC->>HM: record_stop_failure(session, cause)
       EC->>SE: close(중단 실패)
@@ -551,6 +568,7 @@ sequenceDiagram
   opt 중단 시도(미개입 아닌 STOP)
     alt 중단됨 또는 자연 종료가 먼저
       EC->>HM: record_stop(session, natural_end)
+      Note over EC,HM: 대체 종료는 종료 사건 때<br/>AgentMonitor 가 부른다(SD 020-01)
       HM->>HM: 절감 스텝 = 한도 − 중단 시점<br/>(자연 종료면 0)
       HM->>RR: 중단 여부 · 중단 시각 ·<br/>절감 스텝
     else 중단 실패
@@ -1007,6 +1025,7 @@ classDiagram
 | window | + | int \| None | None | 학습 조건 — 관측 구간 |
 | data_version | + | str | | 학습 조건 — 학습 데이터 버전 |
 | params | + | dict | {} | 학습 조건 — 주요 파라미터 |
+| version | + | str \| None | None | 판 이름 — save 가 정하고 load 가 읽는다(형식은 인터페이스 설계서 모델 판). 저장 전에는 None. 판정 기록이 이 값으로 어느 모델의 판정인지 남긴다(RunRecord.model_version) |
 
 | 오퍼레이션 | 가시성 | 파라미터 | 반환 | 설명 |
 |---|---|---|---|---|
@@ -1048,7 +1067,7 @@ classDiagram
 |---|---|---|---|---|
 | load | + | source: str | LoadReport | 공개 데이터셋에서 내려받아 공통 스키마로 변환 · 저장한다. 실패 건은 건너뛰고 계속한다(QUR.DAT.001) — 처리 · 실패 건수와 실패 목록을 보고한다(SWFR.DAT.004, 요구사항 1.2) |
 | mask_secrets | + | raw: dict | dict | 인증정보 · 민감정보를 지운다 — 적재 시점에서 거른다(QUR.SEC.001). 온라인 수신 스텝을 궤적으로 저장할 때도(HistoryManager.record_end) 같은 규칙으로 쓴다 |
-| parse_steps | - | raw: dict | list[Step] | 스텝별 도구 종류 · 입력값 · 실행 결과 · 오류 여부를 추출하고 발생 순번을 붙인다(SFR.DAT.001) |
+| parse_steps | - | raw: dict | list[Step] | 스텝별 도구 종류 · 입력값 · 실행 결과 길이 · 오류 여부를 추출하고 발생 순번을 붙인다(SFR.DAT.001) |
 | to_common_schema | - | raw: dict, steps: list[Step] | Trajectory | 프레임워크별 실행 로그를 공통 궤적 스키마로 변환한다(SFR.DAT.002). 스텝 한도(공개 데이터셋은 100)도 함께 채운다 |
 | save | - | trajs: Iterable[Trajectory] | | 변환 결과를 묶음 단위로 저장한다 — 묶음마다 부르므로 전량을 모아 두지 않는다. 저장 방식은 아키텍처 설계서에서 정한다 |
 | record_failure | - | trajectory_id: str, reason: str | | 실패 건과 사유를 기록한다 |
@@ -1171,7 +1190,7 @@ classDiagram
 |---|---|---|---|---|
 | on_start | + | session_id: str, step_limit: int, repo: str | | 감시 세션을 연다. 스텝 한도와 작업 대상 저장소는 하네스가 실행 정보에서 준다(받는 방식은 인터페이스 설계서) — 둘 다 종료 때 궤적에 옮겨 적혀 재학습의 라벨 · 저장소 단위 분리 기준이 된다. 세션을 열면서 판정 엔진이 그때의 운영 모델 · 곡선을 세션에 묶게 한다(DecisionEngine.bind) |
 | on_step | + | session_id: str, step: Step | | 중복 스텝과 마감된 세션의 스텝은 다시 집계하지 않는다. 휴면 세션이면 누적 상태를 그대로 두고 감시 중으로 되돌린다(SS_UCD_020-01 대안 다). 새 스텝이면 세션의 추출기(MonitorSession.extractor)로 특징을 누적하고 처리 시간을 잰다. 미분류 비율이 한계를 넘으면 판정 불가로 마감하고, 세션 모델의 판정 시점(session.model.timepoint)에 닿았고 아직 판정하지 않았으면(decided) 판정을 호출한다 |
-| on_end | + | session_id: str, exit_status: str | | 세션을 마감하고 최종 상태를 기록한다. 판정 시점 전에 끝났으면 마감 사유를 '판정 시점 미도달'로 남긴다. 이미 마감된 세션(중단 · 중단 실패 · 판정 불가)은 마감 사유를 바꾸지 않고 종료 상태만 기록한다 |
+| on_end | + | session_id: str, exit_status: str | | 세션을 마감하고 최종 상태를 기록한다. 판정 시점 전에 끝났으면 마감 사유를 '판정 시점 미도달'로 남긴다. 이미 마감된 세션(중단 · 중단 실패 · 판정 불가)은 마감 사유를 바꾸지 않고 종료 상태만 기록한다. 대체 종료를 걸어 둔 세션(stop_pending)이면 여기서 중단 결과를 정한다 — 종료 상태가 '중단됨'(붙잡은 행동을 거절하고 닫음)이면 record_stop(natural_end=False) · 마감 사유 '중단', 아니면 붙잡기 전에 스스로 끝난 것이라 record_stop(natural_end=True, 절감 0) · '실행 종료'(SS_UCD_020-03 대안 가 · 나) |
 | sweep_idle | + | now: datetime | | 마지막 수신 후 idle_timeout 이 지난 세션을 휴면으로 바꾼다. 누적 상태는 유지한다. 스텝이 '오지 않는' 것을 감지하는 일이라 스텝 수신을 계기로 부를 수 없고 주기적으로 불러야 한다 — 부르는 주체와 주기는 아키텍처 설계서에서 정한다 |
 
 ### SS_DC_020-02 MonitorSession
@@ -1190,6 +1209,7 @@ classDiagram
 | last_step_at | + | datetime \| None | None | 마지막 스텝 수신 시각 — 휴면 판단 |
 | latencies | + | list[float] | [] | 스텝별 처리 시간(ms) — 수신부터 처리 완료까지. 판정 시점의 스텝은 판정까지 포함한다(SPR.MON.001 "스텝 수신부터 중단 여부 판정까지") |
 | decided | + | bool | False | 판정 수행 여부 — 세션당 최대 1회 |
+| stop_pending | + | bool | False | 대체 종료를 걸고 종료 사건을 기다리는 중. 차단 설정이 걸렸을 뿐 실행은 아직 끝나지 않았으므로 기록 · 마감하지 않는다 — 중단인지 자연 종료인지는 on_end 가 종료 상태로 정한다 |
 
 | 오퍼레이션 | 가시성 | 파라미터 | 반환 | 설명 |
 |---|---|---|---|---|
@@ -1221,6 +1241,7 @@ classDiagram
 | timepoint | + | int | | 판정 시점(스텝 수) |
 | top_contributions | + | list[tuple[str, float]] | [] | 기여 특징 상위 2~3개 — 판정 근거 |
 | is_holdout | + | bool | False | 미개입 표본 여부. STOP 이면서 True 면 중단하지 않고 끝까지 관측한다 |
+| model_version | + | str | | 판정에 쓴 모델의 판 이름 — 세션이 묶은 모델(MonitorSession.model.version). 운영 모델이 바뀐 뒤에도 과거 판정이 어느 모델의 것인지 가린다 |
 | holdout_ratio | + | float | | 판정 당시 정책의 미개입 비율 — 표본 여부와 함께 기록해야 재학습이 편향을 보정할 수 있다(SFR.MGT.001, SS_UCD_020-04 기본 4) |
 
 | 오퍼레이션 | 가시성 | 파라미터 | 반환 | 설명 |
@@ -1230,14 +1251,14 @@ classDiagram
 ### SS_DC_020-05 ExecutionController
 | 오퍼레이션 | 가시성 | 파라미터 | 반환 | 설명 |
 |---|---|---|---|---|
-| stop | + | session: MonitorSession, decision: Decision | bool | 정상 중단 신호를 중단 사유와 함께 보낸다(SFR.INT.001). 실패하면 대체 종료 수단을 쓰고, 그래도 안 되면 상태 · 원인을 기록하고 운영자에게 통보한다(QUR.INT.001). 자연 종료가 먼저 적용됐으면 절감 0으로 기록한다. 중단했거나 중단에 실패하면 세션을 그 사유로 바로 마감하고(MonitorSession.close), 중단했으면 종료 기록(HistoryManager.record_end, 종료 상태 '중단됨')도 남긴다 — 중단된 실행은 하네스가 종료 사건을 보내지 않을 수 있다(docs/17 PoC: pause 로 멈춘 실행은 '일시정지'로 남았다). 중단에 실패한 실행은 계속 돌다 끝나므로 종료 기록은 on_end 가 남긴다 |
+| stop | + | session: MonitorSession, decision: Decision | bool | 정상 중단 신호를 중단 사유와 함께 보낸다(SFR.INT.001). 실패하면 대체 종료 수단을 쓰고, 그래도 안 되면 상태 · 원인을 기록하고 운영자에게 통보한다(QUR.INT.001). 자연 종료가 먼저 적용됐으면 절감 0으로 기록한다. 정상 중단했거나 중단에 실패하면 세션을 그 사유로 바로 마감하고(MonitorSession.close), 정상 중단했으면 종료 기록(HistoryManager.record_end, 종료 상태 '중단됨')도 남긴다. 대체 종료는 차단 설정이 걸렸을 뿐 실행이 끝난 것이 아니라서 세션에 stop_pending 만 두고 기록 · 마감은 종료 사건(AgentMonitor.on_end)에 맡긴다. 반환은 정상 중단했거나 차단 설정을 걸었으면 True — 중단된 실행은 하네스가 종료 사건을 보내지 않을 수 있다(docs/17 PoC: pause 로 멈춘 실행은 '일시정지'로 남았다). 중단에 실패한 실행은 계속 돌다 끝나므로 종료 기록은 on_end 가 남긴다 |
 
 ### SS_DC_020-06 HarnessAdapter
 | 오퍼레이션 | 가시성 | 파라미터 | 반환 | 설명 |
 |---|---|---|---|---|
 | subscribe | + | monitor: AgentMonitor | | 실행 시작 · 스텝 · 종료 사건을 감시자에게 전달한다(SIR.INT.001) 종료 사건에는 종료 상태가 담긴다(SWIR.INT.001, 요구사항 1.2) |
 | send_stop | + | session_id: str, reason: str | str | 프레임워크가 정의한 정상 중단 신호를 사유와 함께 보낸다. 결과는 중단됨 · 이미 종료 · 실패 |
-| force_stop | + | session_id: str | bool | 대체 종료 수단. 방식과 작업 공간 부작용은 인터페이스 설계서에서 정한다 |
+| force_stop | + | session_id: str | bool | 대체 종료 수단. 방식과 작업 공간 부작용은 인터페이스 설계서에서 정한다. True 는 다음 행동을 붙잡는 설정이 걸렸다는 뜻이고 종료 확인이 아니다 — 붙잡아 거절하고 대화를 닫으면 종료 사건을 종료 상태 '중단됨'으로, 그 전에 에이전트가 스스로 끝나면 그 종료 상태로 넘긴다 |
 ※ 인터페이스다. OpenHands 연동 구현체는 연동 PoC(WBS 5.1.1) 뒤 아키텍처 설계서에서 정한다.
 
 ### SS_DC_020-07 HistoryManager
@@ -1247,10 +1268,10 @@ classDiagram
 
 | 오퍼레이션 | 가시성 | 파라미터 | 반환 | 설명 |
 |---|---|---|---|---|
-| record_decision | + | decision: Decision | | 판정 결과와 근거(확률 · 임계값 · 판정 시점 · 기여 특징), 미개입 표본 여부와 비율(Decision.is_holdout · holdout_ratio)을 기록한다(SFR.LOG.001) 판정이 난 그 시점에 기록한다(SWFR.LOG.003, 요구사항 1.2) |
+| record_decision | + | decision: Decision | | 판정 결과와 근거(확률 · 임계값 · 판정 시점 · 기여 특징), 판정에 쓴 모델의 판 이름(Decision.model_version), 미개입 표본 여부와 비율(Decision.is_holdout · holdout_ratio)을 기록한다(SFR.LOG.001) 판정이 난 그 시점에 기록한다(SWFR.LOG.003, 요구사항 1.2) |
 | record_stop | + | session: MonitorSession, natural_end: bool | | 중단 시각 · 중단 시점 스텝 수와 예상 미사용 스텝(한도 − 중단 시점)으로 절감 효과를 기록한다(SFR.LOG.002). 자연 종료가 먼저면 절감 0으로 적고 중단 여부는 False 로 둔다 — 최종 결과가 관측됐으므로 학습 대상에 포함된다(SS_UCD_020-03 대안 나) 중단 처리 시점에 기록한다(SWFR.LOG.003) |
 | record_stop_failure | + | session: MonitorSession, cause: str | | 중단 실패 상태와 원인(RunRecord.stop_failure_cause)을 기록하고 비정상 종료로 표시한다(마감 사유 '중단 실패') — 학습 대상에서 빠진다 중단 처리 시점에 기록한다(SWFR.LOG.003) |
-| record_end | + | session: MonitorSession, exit_status: str | | 종료 상태와 마감 사유를 기록하고, 수신 스텝을 공통 스키마 궤적으로 저장한다(초기 구현은 로컬 저장). 세션의 스텝 한도와 작업 대상 저장소도 궤적에 함께 적는다 — 한도가 다른 실행을 재학습에서 가려내고(Trajectory.label), 합친 데이터를 저장소 단위로 나누는(SFR.EVL.001) 근거다. 기록 시각을 ended_at 에 남긴다. 저장 전에 적재와 같은 규칙(TrajectoryManager.mask_secrets)으로 인증정보 · 민감정보를 지운다 — 명령 인자에 토큰 등이 들어올 수 있다(QUR.SEC.001). 실행 종료(AgentMonitor.on_end)와 중단(ExecutionController, 종료 상태 '중단됨') 때 부른다. 같은 세션에 다시 부르면 종료 상태와 궤적만 고친다 — 마감 사유는 바꾸지 않는다 종료 사건을 받은 시점에, 중단된 실행은 종료 사건이 오지 않을 수 있어 중단 처리 때 기록한다(SWFR.LOG.003) |
+| record_end | + | session: MonitorSession, exit_status: str | | 종료 상태와 마감 사유를 기록하고, 수신 스텝을 공통 스키마 궤적으로 저장한다(초기 구현은 로컬 저장). 세션의 스텝 한도와 작업 대상 저장소도 궤적에 함께 적는다 — 한도가 다른 실행을 재학습에서 가려내고(Trajectory.label), 합친 데이터를 저장소 단위로 나누는(SFR.EVL.001) 근거다. 기록 시각을 ended_at 에 남긴다. 저장 전에 적재와 같은 규칙(TrajectoryManager.mask_secrets)으로 인증정보 · 민감정보를 지운다 — 명령 인자에 토큰 등이 들어올 수 있다(QUR.SEC.001). 실행 종료(AgentMonitor.on_end — 대체 종료한 실행도 여기)와 정상 중단(ExecutionController, 종료 상태 '중단됨') 때 부른다. 같은 세션에 다시 부르면 종료 상태와 궤적만 고친다 — 마감 사유는 바꾸지 않는다 종료 사건을 받은 시점에, 중단된 실행은 종료 사건이 오지 않을 수 있어 중단 처리 때 기록한다(SWFR.LOG.003) |
 | list_runs | + | filter: dict | list[RunRecord] | 조건에 맞는 실행 목록을 돌려준다 |
 | run_detail | + | run_id: str | RunRecord | 실행 하나의 판정 이력과 근거를 돌려준다 |
 | load_trajectory | + | run_id: str | Trajectory | 운영 중 저장한 궤적을 돌려준다 — 재학습 입력 |
@@ -1264,6 +1285,7 @@ classDiagram
 | probability | + | float \| None | None | 예측 확률. 판정 없이 마감되면 비운다 |
 | threshold | + | float \| None | None | 판정에 쓴 중단 임계값 |
 | timepoint | + | int \| None | None | 판정 시점. 판정 없이 마감되면 비운다 |
+| model_version | + | str \| None | None | 판정에 쓴 모델의 판 이름(Decision.model_version). 판정 없이 마감되면 비운다 — 운영 모델이 바뀐 뒤에도 과거 판정이 어느 모델 · 사상표의 것인지 가린다(판이 사상표 사본을 담는다) |
 | top_contributions | + | list[tuple[str, float]] | [] | 기여 특징 상위 2~3개 — 판정 근거 |
 | result | + | str \| None | None | 판정 결과 STOP · CONTINUE |
 | stopped | + | bool | False | 중단 여부 |

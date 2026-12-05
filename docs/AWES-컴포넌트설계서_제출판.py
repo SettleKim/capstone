@@ -52,6 +52,22 @@ REPLACE = [
     ("(부록 5 결정 5)", ""),
     (" 이 컴포넌트를 따로 둔 이유는 부록 5 결정 1 이다.", ""),
 ]
+# 1.1 ~ 1.5 행은 2026-12-05 제출본 일괄 교체 때 더함. 위 REPLACE 처럼 run 하나 안의 문구를 바꾸면 행이 여러 run 으로
+# 쪼개져 있을 때 못 찾으므로, 이 행들은 칸 글 전체를 갈아 끼운다. 다른 문서의 판 번호 · 부록 참조 · 경위를 뺐다
+# (인터페이스 · 총괄 제출판과 같은 기준 — 1.0 행의 "클래스 설계서 인용을 1.2 로" 는 1.0 제출판 그대로 둔다).
+REV_NEW = {
+    "1.1": "유스케이스 명세서 · 클래스 설계서 반영: 첫 운영 모델 설정이 판정 기준 도출(010-06)의 마지막 단계가 됨 — SS_CO_060 관련 유스케이스에 010-06, "
+           "1.4절 010-06 구조도 다시 그림(분석 담당자 → SS_CO_060, 060 → 030), SS_CO_060 ※ · 1.1절 비고",
+    "1.2": "1장 ※ 상호 의존 목록에 고리 둘을 더함 — Harness Adapter 를 도는 고리와 History Manager 의 자료형 의존(record_* 가 세션 · 판정 객체를 받음). "
+           "아키텍처 설계서가 포트로 끊은 것을 이 문서의 목록에도 남김",
+    "1.3": "정합성 검토 반영: 1.1절 궤적 분석 구조도를 다시 그림 — 분석 담당자 → SS_CO_060(set_model) 화살표 추가(선이 엇갈리지 않게 상자 자리를 다시 놓음), "
+           "2장 ※ 의 계획서 2.3.5 대비 설명을 지금 상태(10개)로 고침",
+    "1.4": "교수 피드백 반영(검증셋 · 시험셋 분리): Model Analyzer 가 평가셋을 검증셋(임계값 · 판정 시점 · 모델 선택 · 재학습 비교)과 시험셋(최종 수치)으로 나눠 쓴다 — "
+           "SS_CO_040 개요 · 내부 클래스 설명, IModelAnalyzer 에 measure_on_test 추가(인터페이스 클래스 표 · 명세), evaluate 에 subset, "
+           "train · compare · curve_for · update · predict_proba 의 설명",
+    "1.5": "검토 반영: 대체 종료(HarnessAdapter.force_stop)의 True 는 다음 행동 차단 설정이고 실행 종료가 아님 — ExecutionController.stop 은 대기 표시만 두고 "
+           "중단 기록 · 마감은 AgentMonitor.on_end 가 종료 상태로 정함(붙잡기 전에 스스로 끝나면 절감 0). HistoryManager.record_decision 이 판정에 쓴 모델의 판 이름도 기록",
+}
 # 다 고친 뒤 남아 있으면 안 되는 표기. "1.2 에서" 처럼 요구사항 판을 말하는 표현도 경위다
 LEFTOVER = re.compile(r"부록|\(0\.\d|팀본|김세준 md|AGENTS\.md|docs/|0절|편집본|옮김|\d\d/\d\d\)|2026\.10\.31 "
                       r"|\d 1\.[0-9] (에서|의) |요구사항정의서 1\.")  # "설계서 1.2 의" 는 인용이라 걸리면 안 된다
@@ -81,6 +97,14 @@ def main(version, out=None):
     inner = [t.text for t in d3.iter("{%s}t" % W)][-1]
     assert inner == version, "편집본 버전은 %s 인데 %s 로 만들려 함" % (inner, version)
     drop_appendix(root)
+    for tr in list(root.iter("{%s}tbl" % W))[0].findall("{%s}tr" % W)[1:]:
+        tcs = tr.findall("{%s}tc" % W)
+        v = "".join(t.text or "" for t in tcs[1].iter("{%s}t" % W)).strip()
+        if v in REV_NEW:
+            cts = list(tcs[4].iter("{%s}t" % W))
+            cts[0].text = REV_NEW[v]
+            for t in cts[1:]:
+                t.text = ""
     ts = list(root.iter("{%s}t" % W))
     for old, new in REPLACE:
         hits = [t for t in ts if old in (t.text or "")]
